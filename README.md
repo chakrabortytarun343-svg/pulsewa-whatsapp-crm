@@ -3,7 +3,8 @@
 A complete **WhatsApp Web Sharing CRM** with both a **Node.js + Baileys Web App** and a **Native Material Design 3 Android App**.
 
 ## Download Android APK
-Grab the latest signed release APK directly from **[Releases](https://github.com/chakrabortytarun343-svg/pulsewa-whatsapp-crm/releases/latest)** (`PulseWA-CRM-release.apk`).
+Download the signed release APK directly to your phone:
+- **[PulseWA-CRM-release.apk](https://github.com/chakrabortytarun343-svg/pulsewa-whatsapp-crm/raw/main/downloads/PulseWA-CRM-release.apk)** (`4.5 MB`, Android 7.0+ / target SDK 35)
 
 ## Features
 - **Account Login & Developer Login Windows**: Separate normal user login (`agent` / `user123`) and developer portal (`dev` / `dev123`). Developers can create, edit, reset passwords, suspend/activate, toggle permissions, impersonate, and delete normal accounts.

@@ -16,3 +16,6 @@ whatsapp-sharing-crm/data/
 # OS / Editor
 .DS_Store
 .idea/
+
+# Keep direct APK download in downloads/
+!downloads/*.apk
