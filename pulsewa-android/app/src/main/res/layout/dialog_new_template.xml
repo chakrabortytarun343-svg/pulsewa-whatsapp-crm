@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="18dp">
+
+    <EditText android:id="@+id/etTplName" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Template name" android:inputType="textCapWords" android:paddingHorizontal="10dp" />
+    <EditText android:id="@+id/etTplCategory" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Category (Sales / Broadcast)" android:inputType="text" android:paddingHorizontal="10dp" android:text="Sales" />
+    <EditText android:id="@+id/etTplBody" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_input" android:gravity="top" android:hint="Hi {{name}}, check out {{link}}" android:inputType="textCapSentences|textMultiLine" android:minLines="3" android:padding="10dp" />
+</LinearLayout>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="18dp">
+
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Pipeline Stage" android:textColor="@color/muted" android:textSize="11.5sp" />
+    <Spinner android:id="@+id/spDetailStage" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="10dp" />
+
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Deal Value (₹)" android:textColor="@color/muted" android:textSize="11.5sp" />
+    <EditText android:id="@+id/etDetailValue" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="3dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_input" android:inputType="number" android:paddingHorizontal="10dp" />
+
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Add Internal Note" android:textColor="@color/muted" android:textSize="11.5sp" />
+    <EditText android:id="@+id/etDetailNote" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="3dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_input" android:hint="Call follow-up or reminder…" android:inputType="textCapSentences" android:paddingHorizontal="10dp" />
+
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Saved Notes" android:textColor="@color/muted" android:textSize="11.5sp" android:textStyle="bold" />
+    <TextView android:id="@+id/tvExistingNotes" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="@color/ink_2" android:textSize="12.5sp" />
+</LinearLayout>

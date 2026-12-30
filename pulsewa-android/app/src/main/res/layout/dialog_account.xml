@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="18dp">
+
+        <EditText android:id="@+id/etAccUsername" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Username (e.g., neha.sales)" android:inputType="textNoSuggestions" android:paddingHorizontal="10dp" />
+        <EditText android:id="@+id/etAccDisplayName" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Display Name" android:inputType="textPersonName" android:paddingHorizontal="10dp" />
+        <EditText android:id="@+id/etAccPassword" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Password (min 4 chars)" android:inputType="textPassword" android:paddingHorizontal="10dp" />
+        <Spinner android:id="@+id/spAccRole" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" />
+        <EditText android:id="@+id/etAccNotes" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_input" android:hint="Internal note (optional)" android:inputType="textCapSentences" android:paddingHorizontal="10dp" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Normal Account Permissions" android:textColor="@color/muted" android:textSize="11.5sp" android:textStyle="bold" />
+        <CheckBox android:id="@+id/cbPermAutoReply" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Manage Auto-Replies" />
+        <CheckBox android:id="@+id/cbPermBroadcast" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Share / Broadcast" />
+        <CheckBox android:id="@+id/cbPermExport" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Export CSV Reports" />
+        <CheckBox android:id="@+id/cbPermWa" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="WhatsApp Web QR Login" />
+    </LinearLayout>
+</ScrollView>

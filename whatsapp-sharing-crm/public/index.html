@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseWA — WhatsApp Web Sharing CRM &amp; Analytics Dashboard</title>
+  <meta name="description" content="Direct WhatsApp Web QR login CRM for managing conversations, sharing templates, tracking response analytics, and running a fast sales pipeline." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-name">PulseWA</div>
+          <div class="brand-sub">Sharing CRM</div>
+        </div>
+        <button class="icon-btn mobile-only" id="closeSidebarBtn" aria-label="Close navigation">&times;</button>
+      </div>
+
+      <nav class="nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="dashboard" id="nav-dashboard">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-item" data-view="inbox" id="nav-inbox">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Inbox</span>
+          <span class="nav-badge hidden" id="unreadBadge">0</span>
+        </button>
+        <button class="nav-item" data-view="pipeline" id="nav-pipeline">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Pipeline</span>
+        </button>
+        <button class="nav-item" data-view="sharing" id="nav-sharing">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4 20-7z"/></svg>
+          <span>Share &amp; Templates</span>
+        </button>
+        <button class="nav-item" data-view="autoreplies" id="nav-autoreplies">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          <span>Auto-Replies</span>
+        </button>
+        <button class="nav-item" data-view="connect" id="nav-connect">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M17 17h4v4h-4z"/><path d="M14 21h.01"/><path d="M21 14h.01"/></svg>
+          <span>WhatsApp Login</span>
+        </button>
+        <button class="nav-item hidden" data-view="dev" id="nav-dev">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>Dev Console</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-chip" id="userCard">
+          <div class="user-chip-info">
+            <div class="user-chip-name" id="currentUserName">Signed out</div>
+            <div class="user-chip-meta">
+              <span class="role-badge" id="currentUserRole">USER</span>
+              <span id="currentUserHandle">@—</span>
+            </div>
+          </div>
+          <button type="button" class="text-link" id="logoutBtn" style="font-size:11.5px">Sign out</button>
+        </div>
+        <div class="session-card" id="sidebarSessionCard">
+          <div class="session-top">
+            <span class="status-dot idle" id="waDot"></span>
+            <span class="session-label" id="waSidebarLabel">Demo Workspace</span>
+          </div>
+          <div class="session-sub" id="waSidebarSub">Click to link WhatsApp Web QR</div>
+        </div>
+        <div class="mode-switch" role="group" aria-label="Workspace mode">
+          <button type="button" class="mode-btn active" id="modeDemoBtn">Demo</button>
+          <button type="button" class="mode-btn" id="modeLiveBtn">Live WA</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-only" id="openSidebarBtn" aria-label="Open navigation">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <h1 class="page-title" id="pageTitle">Dashboard</h1>
+          <span class="mode-pill" id="modePill">Demo data</span>
+        </div>
+        <div class="topbar-actions" id="topbarActions">
+          <div class="segmented" id="rangeControl">
+            <button data-range="7">7d</button>
+            <button data-range="14" class="active">14d</button>
+            <button data-range="30">30d</button>
+          </div>
+          <button class="btn btn-ghost" id="exportCsvBtn" title="Download Analytics CSV">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span class="hide-sm">Export CSV</span>
+          </button>
+          <button class="btn btn-primary" id="newChatBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>New Contact</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="impersonation-banner hidden" id="impersonationBanner">
+        <span id="impersonationText">Inspecting normal account</span>
+        <button type="button" class="btn btn-sm btn-ghost" id="returnDevBtn">Return to Developer</button>
+      </div>
+
+      <main class="content">
+        <!-- View: Dashboard -->
+        <section class="view active" id="view-dashboard">
+          <div class="kpi-grid" id="kpiGrid"></div>
+
+          <div class="dash-grid-2">
+            <div class="panel panel-wide">
+              <div class="panel-head">
+                <div>
+                  <h2>Message Volume</h2>
+                  <p class="panel-sub">Daily inbound vs outbound conversations</p>
+                </div>
+                <div class="legend">
+                  <span class="legend-item"><i style="background:var(--accent)"></i>Inbound</span>
+                  <span class="legend-item"><i style="background:#0ea5e9"></i>Outbound</span>
+                </div>
+              </div>
+              <div class="chart-wrap" id="volumeChart"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Pipeline Stages</h2>
+                  <p class="panel-sub">Active deals &amp; revenue spread</p>
+                </div>
+              </div>
+              <div id="pipelineChart"></div>
+            </div>
+          </div>
+
+          <div class="dash-grid-3">
+            <div class="panel panel-wide">
+              <div class="panel-head">
+                <div>
+                  <h2>Peak Reply Hours</h2>
+                  <p class="panel-sub">When customers message most (Mon–Sun)</p>
+                </div>
+              </div>
+              <div class="heatmap-wrap" id="heatmapChart"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Response Speed</h2>
+                  <p class="panel-sub">First reply time distribution</p>
+                </div>
+              </div>
+              <div id="responseChart"></div>
+            </div>
+          </div>
+
+          <div class="dash-grid-2">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Top Conversations</h2>
+                  <p class="panel-sub">Most active contacts in selected window</p>
+                </div>
+                <button class="text-link" id="openInboxFromDash">Open inbox &rarr;</button>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Contact</th>
+                      <th>Stage</th>
+                      <th class="num">Messages</th>
+                      <th class="num">Value</th>
+                    </tr>
+                  </thead>
+                  <tbody id="topContactsBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Tags &amp; Team Workload</h2>
+                  <p class="panel-sub">Labels and average response by owner</p>
+                </div>
+              </div>
+              <div id="tagBars" class="tag-bars"></div>
+              <div class="divider"></div>
+              <div id="agentList" class="agent-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View: Inbox -->
+        <section class="view view-flush" id="view-inbox">
+          <div class="inbox-layout" id="inboxLayout">
+            <aside class="chat-list-pane">
+              <div class="chat-search-box">
+                <input type="search" id="chatSearchInput" placeholder="Search name, phone, message…" />
+                <div class="filter-chips" id="inboxBucketChips">
+                  <button data-bucket="all" class="active">All</button>
+                  <button data-bucket="unread">Unread</button>
+                  <button data-bucket="needs_reply">Needs Reply</button>
+                  <button data-bucket="starred">Starred</button>
+                </div>
+                <div class="mini-select-row">
+                  <select id="inboxStageFilter" aria-label="Filter by stage">
+                    <option value="all">All stages</option>
+                  </select>
+                  <select id="inboxTagFilter" aria-label="Filter by tag">
+                    <option value="all">All tags</option>
+                  </select>
+                </div>
+              </div>
+              <div class="chat-list" id="chatList"></div>
+            </aside>
+
+            <section class="thread-pane" id="threadPane">
+              <div class="empty-state" id="threadEmpty">
+                <div class="empty-icon">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                </div>
+                <h3>Select a conversation</h3>
+                <p>Pick any WhatsApp chat on the left to reply, tag leads, add CRM notes, or share a catalog link.</p>
+              </div>
+
+              <div class="thread-active hidden" id="threadActive">
+                <div class="thread-header">
+                  <button class="icon-btn mobile-only" id="backToListBtn" aria-label="Back to chats">&larr;</button>
+                  <div class="avatar" id="threadAvatar">PN</div>
+                  <div class="thread-meta">
+                    <div class="thread-name-row">
+                      <h3 id="threadName">Contact</h3>
+                      <span class="stage-dot-label" id="threadStageBadge"></span>
+                    </div>
+                    <div class="thread-sub" id="threadPhone">+91 …</div>
+                  </div>
+                  <div class="thread-actions">
+                    <button class="icon-btn" id="toggleStarBtn" title="Star conversation" aria-label="Star">☆</button>
+                    <a class="btn btn-ghost btn-sm" id="openWaDirectBtn" target="_blank" rel="noopener noreferrer">wa.me</a>
+                    <button class="btn btn-ghost btn-sm" id="toggleDetailsBtn">Details</button>
+                  </div>
+                </div>
+
+                <div class="messages-scroll" id="messagesScroll"></div>
+
+                <div class="composer">
+                  <div class="composer-bar">
+                    <select id="quickTemplateSelect" aria-label="Insert quick reply template">
+                      <option value="">Insert template…</option>
+                    </select>
+                    <span class="composer-hint" id="composerModeHint">Demo reply (instant)</span>
+                  </div>
+                  <div class="composer-row">
+                    <textarea id="composerInput" rows="2" placeholder="Write a WhatsApp message… (Ctrl+Enter to send)"></textarea>
+                    <button class="btn btn-primary send-btn" id="sendMsgBtn">Send</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <aside class="contact-drawer hidden" id="contactDrawer">
+              <div class="drawer-head">
+                <h4>CRM Details</h4>
+                <button class="icon-btn" id="closeDrawerBtn" aria-label="Close details">&times;</button>
+              </div>
+              <div class="drawer-body" id="drawerBody"></div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- View: Pipeline -->
+        <section class="view" id="view-pipeline">
+          <div class="section-toolbar">
+            <div class="toolbar-info">
+              <span id="pipelineSummaryText">0 contacts</span>
+            </div>
+            <div class="segmented" id="pipelineViewToggle">
+              <button data-pview="board" class="active">Board</button>
+              <button data-pview="table">Table</button>
+            </div>
+          </div>
+          <div id="pipelineBoard" class="kanban-board"></div>
+          <div id="pipelineTableWrap" class="panel hidden">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Contact</th>
+                    <th>Company</th>
+                    <th>Stage</th>
+                    <th>Owner</th>
+                    <th>Tags</th>
+                    <th class="num">Deal Value</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="pipelineTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- View: Share & Templates -->
+        <section class="view" id="view-sharing">
+          <div class="share-grid">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Quick Share Composer</h2>
+                  <p class="panel-sub">Personalize once, send via WhatsApp Web or generate safe <code>wa.me</code> links</p>
+                </div>
+              </div>
+
+              <div class="form-stack">
+                <div class="form-row-2">
+                  <label class="field">
+                    <span>Campaign name</span>
+                    <input type="text" id="cmpName" placeholder="e.g., New Catalog Drop" value="Quick Product Share" />
+                  </label>
+                  <label class="field">
+                    <span>Delivery method</span>
+                    <select id="cmpMethod">
+                      <option value="wa_link">wa.me Share Links (Safest)</option>
+                      <option value="whatsapp_web">Direct via WhatsApp Web Session</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="form-row-2">
+                  <label class="field">
+                    <span>Load template</span>
+                    <select id="cmpTemplateSelect">
+                      <option value="">Custom message</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Share link (<code>{{link}}</code>)</span>
+                    <input type="url" id="cmpShareLink" placeholder="https://…" />
+                  </label>
+                </div>
+
+                <label class="field">
+                  <span>Message body</span>
+                  <textarea id="cmpBody" rows="4" placeholder="Hi {{name}}, check out our latest offer: {{link}}"></textarea>
+                  <div class="var-chips">
+                    <button type="button" data-var="{{name}}">{{name}}</button>
+                    <button type="button" data-var="{{company}}">{{company}}</button>
+                    <button type="button" data-var="{{agent}}">{{agent}}</button>
+                    <button type="button" data-var="{{link}}">{{link}}</button>
+                  </div>
+                </label>
+
+                <div class="recipient-picker">
+                  <div class="picker-head">
+                    <span class="field-label">Recipients (<strong id="selectedCount">0</strong> selected)</span>
+                    <div class="picker-actions">
+                      <select id="segmentPresetSelect" aria-label="Quick segment">
+                        <option value="">Select segment…</option>
+                        <option value="all">All Contacts</option>
+                        <option value="stage:proposal">Stage: Proposal Sent</option>
+                        <option value="stage:followup">Stage: Follow-up</option>
+                        <option value="stage:qualified">Stage: Qualified</option>
+                        <option value="tag:VIP">Tag: VIP</option>
+                        <option value="tag:Catalog">Tag: Catalog</option>
+                        <option value="tag:Hot Lead">Tag: Hot Lead</option>
+                        <option value="none">Clear Selection</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="recipient-grid" id="recipientGrid"></div>
+                </div>
+
+                <div class="preview-box">
+                  <div class="preview-label">Live preview</div>
+                  <div id="cmpPreviewText" class="preview-text"></div>
+                </div>
+
+                <div class="form-actions">
+                  <button class="btn btn-primary" id="runShareBtn">Generate / Send Share</button>
+                </div>
+              </div>
+
+              <div id="shareResultsWrap" class="share-results hidden"></div>
+            </div>
+
+            <div class="side-stack">
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>Templates</h2>
+                    <p class="panel-sub">Reusable quick-reply &amp; sharing messages</p>
+                  </div>
+                  <button class="btn btn-ghost btn-sm" id="newTemplateBtn">+ New</button>
+                </div>
+                <div id="templateList" class="template-list"></div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>Recent Share Campaigns</h2>
+                    <p class="panel-sub">Delivery &amp; reply summary</p>
+                  </div>
+                </div>
+                <div id="campaignList" class="campaign-list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View: Auto-Replies -->
+        <section class="view" id="view-autoreplies">
+          <div class="share-grid">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Custom Auto-Replies</h2>
+                  <p class="panel-sub">Automatically reply when matching messages arrive on WhatsApp Web</p>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px">
+                  <label class="toggle-wrap" title="Master Auto-Reply Switch">
+                    <input type="checkbox" id="autoReplyMasterToggle" checked />
+                    <span class="toggle-slider"></span>
+                    <span id="autoReplyMasterLabel" style="font-size:12px;font-weight:700">ON</span>
+                  </label>
+                  <button class="btn btn-primary btn-sm" id="addAutoReplyBtn" title="Add custom auto-reply">
+                    <span style="font-size:15px;line-height:1">+</span>
+                    <span>Add Reply</span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="autoReplyList" class="ar-list"></div>
+            </div>
+
+            <div class="side-stack">
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>Test Auto-Reply</h2>
+                    <p class="panel-sub">Try any sample incoming WhatsApp message</p>
+                  </div>
+                </div>
+                <div class="form-stack">
+                  <label class="field">
+                    <span>Sample incoming message</span>
+                    <input type="text" id="arTestInput" placeholder="e.g., Hi, what is your price?" value="Hi, can you share pricing?" />
+                  </label>
+                  <div class="form-actions split">
+                    <button class="btn btn-primary btn-sm" id="arTestBtn">Test Match</button>
+                    <button class="btn btn-ghost btn-sm" id="arSimulateBtn">Simulate in Chat</button>
+                  </div>
+                  <div id="arTestResult" class="preview-box hidden"></div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>Auto-Reply Settings</h2>
+                    <p class="panel-sub">Keep replies natural &amp; loop-free</p>
+                  </div>
+                </div>
+                <div class="form-stack">
+                  <label class="field">
+                    <span>Typing delay before sending (ms)</span>
+                    <input type="number" id="arDelayInput" min="0" max="8000" step="200" value="1200" />
+                  </label>
+                  <div class="form-actions split">
+                    <button class="btn btn-ghost btn-sm" id="saveArSettingsBtn">Save Delay</button>
+                  </div>
+                  <p class="panel-sub">Rules check in priority order: <strong>Exact</strong> &rarr; <strong>Starts with</strong> &rarr; <strong>Contains</strong> &rarr; <strong>Any message</strong>. Separate multiple keywords with commas (e.g. <code>hi, hello, hey</code>).</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View: WhatsApp Web Login -->
+        <section class="view" id="view-connect">
+          <div class="connect-grid">
+            <div class="panel qr-panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Direct WhatsApp Web Login</h2>
+                  <p class="panel-sub">Link your phone using the multi-device QR protocol (Baileys)</p>
+                </div>
+                <span class="conn-badge idle" id="connBadge">Idle</span>
+              </div>
+
+              <div class="qr-stage" id="qrStage">
+                <div class="qr-placeholder" id="qrPlaceholder">
+                  <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M17 17h4v4h-4z"/></svg>
+                  <p>Click <strong>Connect WhatsApp Web</strong> to generate a live scannable QR code.</p>
+                </div>
+                <img id="qrImage" class="qr-image hidden" alt="Scan this QR code with WhatsApp on your phone" />
+                <div id="qrConnectedCard" class="connected-card hidden">
+                  <div class="connected-check">&#10003;</div>
+                  <h3 id="connUserName">WhatsApp Connected</h3>
+                  <p id="connUserPhone"></p>
+                  <div class="sync-stats">
+                    <div><strong id="syncedChatsNum">0</strong><span>Chats synced</span></div>
+                    <div><strong id="syncedMsgsNum">0</strong><span>Messages synced</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <p class="error-banner hidden" id="waErrorBanner"></p>
+
+              <div class="connect-actions">
+                <button class="btn btn-primary" id="waConnectBtn">Connect WhatsApp Web</button>
+                <button class="btn btn-ghost hidden" id="waDisconnectBtn">Disconnect</button>
+                <button class="btn btn-danger hidden" id="waLogoutBtn">Logout &amp; Clear Session</button>
+              </div>
+            </div>
+
+            <div class="side-stack">
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>How to Link</h2>
+                    <p class="panel-sub">Takes about 15 seconds</p>
+                  </div>
+                </div>
+                <ol class="steps-list">
+                  <li>Open <strong>WhatsApp</strong> on your phone.</li>
+                  <li>Go to <strong>Settings</strong> (iPhone) or <strong>&#8942; Menu</strong> (Android).</li>
+                  <li>Tap <strong>Linked Devices</strong> &rarr; <strong>Link a Device</strong>.</li>
+                  <li>Point your camera at the QR code on the left.</li>
+                  <li>Once connected, switch workspace mode to <strong>Live WA</strong> to view synced chats and real-time analytics.</li>
+                </ol>
+                <div class="notice-box">
+                  <strong>Important note:</strong> Unofficial WhatsApp Web multi-device bridges run best on your own computer/server and keep credentials locally in <code>data/auth/</code>. Avoid aggressive bulk blasts to stay compliant with WhatsApp limits — use personalized delays or <code>wa.me</code> click-to-chat links.
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>Workspace Settings</h2>
+                    <p class="panel-sub">Defaults &amp; data exports</p>
+                  </div>
+                </div>
+                <div class="form-stack">
+                  <label class="field">
+                    <span>Default share link</span>
+                    <input type="url" id="settingShareLink" />
+                  </label>
+                  <label class="field">
+                    <span>Safe batch delay (ms)</span>
+                    <input type="number" id="settingDelayMs" min="500" max="10000" step="250" />
+                  </label>
+                  <div class="form-actions split">
+                    <button class="btn btn-ghost" id="saveSettingsBtn">Save Settings</button>
+                    <a class="btn btn-ghost" href="/api/export/conversations.json" target="_blank">Export JSON</a>
+                    <button class="btn btn-ghost" id="resetDemoBtn">Reset Demo</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- View: Developer Console -->
+        <section class="view" id="view-dev">
+          <div class="kpi-grid" id="devKpiGrid"></div>
+          <div class="share-grid">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Manage Accounts</h2>
+                  <p class="panel-sub">Create, edit, suspend, reset passwords, and control permissions for normal accounts</p>
+                </div>
+                <button class="btn btn-primary btn-sm" id="addAccountBtn">+ Add Account</button>
+              </div>
+              <div id="devUsersList" class="ar-list"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Activity &amp; Audit Log</h2>
+                  <p class="panel-sub">Recent sign-ins &amp; developer changes</p>
+                </div>
+              </div>
+              <div id="devAuditList" class="campaign-list"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Login Window Overlay (User Login & Developer Login Windows) -->
+  <div class="auth-overlay" id="authOverlay">
+    <div class="auth-card" id="authCard">
+      <div class="auth-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">PulseWA CRM</div>
+          <div class="brand-sub" id="authPortalSubtitle">Sign in to manage WhatsApp conversations</div>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" id="tabUserLogin" role="tab" aria-selected="true">Account Login</button>
+        <button type="button" class="auth-tab dev" id="tabDevLogin" role="tab" aria-selected="false">Developer Login</button>
+      </div>
+
+      <!-- User Login Window -->
+      <form id="userLoginForm" class="form-stack">
+        <label class="field">
+          <span>Username</span>
+          <input type="text" id="loginUsername" autocomplete="username" required placeholder="agent" />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input type="password" id="loginPassword" autocomplete="current-password" required placeholder="••••••••" />
+        </label>
+        <p class="error-banner hidden" id="userLoginError"></p>
+        <button type="submit" class="btn btn-primary auth-submit">Sign In to CRM</button>
+        <div class="auth-hint">Default account: <code>agent</code> / <code>user123</code></div>
+      </form>
+
+      <!-- Developer Login Window -->
+      <form id="devLoginForm" class="form-stack hidden">
+        <div class="dev-portal-banner">
+          Developer Portal — create, edit, suspend, reset passwords, and inspect normal CRM accounts.
+        </div>
+        <label class="field">
+          <span>Developer Username</span>
+          <input type="text" id="devUsername" autocomplete="username" required placeholder="dev" />
+        </label>
+        <label class="field">
+          <span>Developer Password</span>
+          <input type="password" id="devPassword" autocomplete="current-password" required placeholder="••••••••" />
+        </label>
+        <p class="error-banner hidden" id="devLoginError"></p>
+        <button type="submit" class="btn auth-submit dev-submit">Sign In as Developer</button>
+        <div class="auth-hint">Default developer: <code>dev</code> / <code>dev123</code></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Account Editor (Developer Console) -->
+  <div class="modal-backdrop hidden" id="accountModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="accModalTitle">Add Account</h3>
+        <button class="icon-btn" data-close="accountModal">&times;</button>
+      </div>
+      <form id="accountForm" class="form-stack">
+        <input type="hidden" name="id" />
+        <div class="form-row-2">
+          <label class="field">
+            <span>Username</span>
+            <input type="text" name="username" id="accUsernameInput" required placeholder="neha.sales" />
+          </label>
+          <label class="field">
+            <span>Account Role</span>
+            <select name="role" id="accRoleSelect">
+              <option value="user">Normal Account (User)</option>
+              <option value="dev">Developer Account</option>
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span>Display Name</span>
+          <input type="text" name="displayName" required placeholder="Neha Verma" />
+        </label>
+        <label class="field">
+          <span id="accPasswordLabel">Password</span>
+          <input type="password" name="password" id="accPasswordInput" placeholder="Minimum 4 characters" />
+        </label>
+        <label class="field">
+          <span>Notes (internal)</span>
+          <input type="text" name="notes" placeholder="e.g., Afternoon support shift" />
+        </label>
+        <div class="field" id="accPermsBox">
+          <span>Normal Account Permissions</span>
+          <div class="perm-grid">
+            <label><input type="checkbox" name="canManageAutoReplies" checked /> Auto-Replies</label>
+            <label><input type="checkbox" name="canBroadcast" checked /> Share / Broadcast</label>
+            <label><input type="checkbox" name="canExport" checked /> Export CSV / JSON</label>
+            <label><input type="checkbox" name="canConnectWA" checked /> WhatsApp QR Login</label>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close="accountModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: New Contact -->
+  <div class="modal-backdrop hidden" id="newContactModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Add Contact / Start Chat</h3>
+        <button class="icon-btn" data-close="newContactModal">&times;</button>
+      </div>
+      <form id="newContactForm" class="form-stack">
+        <label class="field">
+          <span>Phone number (with country code)</span>
+          <input type="tel" name="phone" required placeholder="+91 98200 12345" />
+        </label>
+        <div class="form-row-2">
+          <label class="field">
+            <span>Full name</span>
+            <input type="text" name="name" required placeholder="Asha Kulkarni" />
+          </label>
+          <label class="field">
+            <span>Company</span>
+            <input type="text" name="company" placeholder="Studio / Business" />
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="field">
+            <span>Pipeline stage</span>
+            <select name="stage" id="newContactStage"></select>
+          </label>
+          <label class="field">
+            <span>Deal value (₹)</span>
+            <input type="number" name="dealValue" min="0" step="500" value="0" />
+          </label>
+        </div>
+        <label class="field">
+          <span>Tags (comma separated)</span>
+          <input type="text" name="tags" placeholder="VIP, Catalog" />
+        </label>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close="newContactModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Contact</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Template Editor -->
+  <div class="modal-backdrop hidden" id="templateModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="tplModalTitle">New Template</h3>
+        <button class="icon-btn" data-close="templateModal">&times;</button>
+      </div>
+      <form id="templateForm" class="form-stack">
+        <input type="hidden" name="id" />
+        <div class="form-row-2">
+          <label class="field">
+            <span>Template name</span>
+            <input type="text" name="name" required placeholder="Welcome &amp; Price List" />
+          </label>
+          <label class="field">
+            <span>Category</span>
+            <input type="text" name="category" value="Sales" placeholder="Sales / Support / Broadcast" />
+          </label>
+        </div>
+        <label class="field">
+          <span>Message body</span>
+          <textarea name="body" rows="4" required placeholder="Hi {{name}}, here is our quick link: {{link}}"></textarea>
+        </label>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close="templateModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Template</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Auto-Reply Editor -->
+  <div class="modal-backdrop hidden" id="autoReplyModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="arModalTitle">Add Custom Auto-Reply</h3>
+        <button class="icon-btn" data-close="autoReplyModal">&times;</button>
+      </div>
+      <form id="autoReplyForm" class="form-stack">
+        <input type="hidden" name="id" />
+        <div class="form-row-2">
+          <label class="field">
+            <span>Rule name</span>
+            <input type="text" name="name" placeholder="e.g., Price Inquiry" />
+          </label>
+          <label class="field">
+            <span>When message</span>
+            <select name="matchType" id="arMatchTypeSelect">
+              <option value="contains">Contains keyword(s)</option>
+              <option value="exact">Matches exactly</option>
+              <option value="starts_with">Starts with</option>
+              <option value="any">Any incoming message</option>
+            </select>
+          </label>
+        </div>
+        <label class="field" id="arKeywordField">
+          <span>Trigger keyword(s) (comma separated)</span>
+          <input type="text" name="keyword" placeholder="hi, hello, price, quote" />
+        </label>
+        <label class="field">
+          <span>Auto-reply message</span>
+          <textarea name="reply" rows="4" required placeholder="Hi {{name}}! Thanks for reaching out. Check our catalog: {{link}}"></textarea>
+        </label>
+        <div class="form-row-2">
+          <label class="field">
+            <span>Cooldown per contact (min)</span>
+            <input type="number" name="cooldownMin" min="0" max="1440" value="15" />
+          </label>
+          <label class="field" style="justify-content:flex-end;padding-bottom:6px">
+            <span style="display:flex;align-items:center;gap:7px;font-weight:500">
+              <input type="checkbox" name="skipGroups" checked style="width:auto;accent-color:var(--accent)" />
+              Skip group chats
+            </span>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close="autoReplyModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Auto-Reply</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-host" id="toastHost" aria-live="polite"></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

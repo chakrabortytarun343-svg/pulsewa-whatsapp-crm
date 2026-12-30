@@ -1,0 +1,1748 @@
+const TOKEN_KEY = 'pulsewa_auth_token';
+
+const state = {
+  token: localStorage.getItem(TOKEN_KEY) || '',
+  user: null,
+  impersonatedBy: null,
+  devUsers: [],
+  devAudit: [],
+  devActiveSessions: 0,
+  view: 'dashboard',
+  mode: 'demo',
+  range: 14,
+  settings: {},
+  stages: [],
+  tagPalette: {},
+  waStatus: { state: 'idle' },
+  analytics: null,
+  conversations: [],
+  allConversations: [],
+  activeChatId: null,
+  activeChat: null,
+  templates: [],
+  campaigns: [],
+  autoReplies: [],
+  filters: { q: '', bucket: 'all', stage: 'all', tag: 'all' },
+  selectedRecipients: new Set(),
+  pipelineView: 'board',
+  drawerOpen: true,
+};
+
+const socket = io();
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+function esc(value = '') {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function formatINR(num) {
+  const n = Number(num || 0);
+  return '₹' + n.toLocaleString('en-IN');
+}
+
+function initials(name = '') {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function relTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const diffMin = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (diffMin < 1) return 'now';
+  if (diffMin < 60) return `${diffMin}m`;
+  if (diffMin < 60 * 24) return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
+function stageInfo(key) {
+  return state.stages.find((s) => s.key === key) || { key, label: key || 'New', color: '#64748b' };
+}
+
+function toast(msg, isError = false) {
+  const el = document.createElement('div');
+  el.className = `toast${isError ? ' error' : ''}`;
+  el.textContent = msg;
+  $('#toastHost').appendChild(el);
+  setTimeout(() => el.remove(), 3400);
+}
+
+function setToken(token) {
+  state.token = token || '';
+  if (state.token) localStorage.setItem(TOKEN_KEY, state.token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+
+function showAuthOverlay(portal = 'user') {
+  $('#authOverlay').classList.remove('hidden');
+  switchAuthTab(portal);
+}
+
+function hideAuthOverlay() {
+  $('#authOverlay').classList.add('hidden');
+}
+
+function switchAuthTab(portal = 'user') {
+  const isDev = portal === 'dev';
+  $('#tabUserLogin').classList.toggle('active', !isDev);
+  $('#tabUserLogin').setAttribute('aria-selected', String(!isDev));
+  $('#tabDevLogin').classList.toggle('active', isDev);
+  $('#tabDevLogin').setAttribute('aria-selected', String(isDev));
+  $('#userLoginForm').classList.toggle('hidden', isDev);
+  $('#devLoginForm').classList.toggle('hidden', !isDev);
+  $('#authCard').classList.toggle('dev-mode', isDev);
+  $('#authPortalSubtitle').textContent = isDev
+    ? 'Developer portal — manage normal accounts'
+    : 'Sign in to manage WhatsApp conversations';
+  $('#userLoginError').classList.add('hidden');
+  $('#devLoginError').classList.add('hidden');
+}
+
+async function api(url, opts = {}) {
+  const headers = { ...(opts.headers || {}) };
+  if (state.token && !headers.Authorization) {
+    headers.Authorization = `Bearer ${state.token}`;
+  }
+  if (opts.body && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const res = await fetch(url, {
+    ...opts,
+    headers,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && !url.startsWith('/api/auth/')) {
+    setToken('');
+    state.user = null;
+    showAuthOverlay('user');
+    throw new Error(data.error || 'Session expired — please sign in again.');
+  }
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+function toWaLink(phoneOrJid, text = '') {
+  const digits = String(phoneOrJid || '').split('@')[0].replace(/\D/g, '');
+  const normalized = digits.length === 10 ? `91${digits}` : digits;
+  return `https://wa.me/${normalized}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+}
+
+function renderTemplateText(body, contact) {
+  const link = $('#cmpShareLink')?.value || state.settings.defaultShareLink || '';
+  return String(body || '')
+    .replaceAll('{{name}}', (contact?.name || 'there').split(' ')[0])
+    .replaceAll('{{full_name}}', contact?.name || 'there')
+    .replaceAll('{{company}}', contact?.company || 'your team')
+    .replaceAll('{{agent}}', contact?.owner || state.settings.defaultAgent || 'Team')
+    .replaceAll('{{link}}', link);
+}
+
+// Navigation
+const VIEW_TITLES = {
+  dashboard: 'Dashboard',
+  inbox: 'Conversations Inbox',
+  pipeline: 'Contacts & Pipeline',
+  sharing: 'Share & Templates',
+  autoreplies: 'Auto-Replies',
+  connect: 'WhatsApp Web Login',
+  dev: 'Developer Console',
+};
+
+function switchView(view) {
+  if (view === 'dev' && state.user?.role !== 'dev') {
+    view = 'dashboard';
+  }
+  state.view = view;
+  $$('.nav-item').forEach((btn) => btn.classList.toggle('active', btn.dataset.view === view));
+  $$('.view').forEach((sec) => sec.classList.toggle('active', sec.id === `view-${view}`));
+  $('#pageTitle').textContent = VIEW_TITLES[view] || 'PulseWA';
+  $('#rangeControl').classList.toggle('hidden', view !== 'dashboard');
+  const canExport = state.user?.role === 'dev' || state.user?.permissions?.canExport !== false;
+  $('#exportCsvBtn').classList.toggle('hidden', view !== 'dashboard' || !canExport);
+  $('#sidebar').classList.remove('open');
+
+  if (view === 'dashboard') refreshAnalytics();
+  if (view === 'inbox') refreshConversations();
+  if (view === 'pipeline') renderPipeline();
+  if (view === 'sharing') renderSharing();
+  if (view === 'autoreplies') refreshAutoReplies();
+  if (view === 'connect') renderWaStatus();
+  if (view === 'dev') refreshDevConsole();
+}
+
+function renderUserUi() {
+  const u = state.user;
+  if (!u) return;
+  const isDev = u.role === 'dev';
+  $('#currentUserName').textContent = u.displayName || u.username;
+  $('#currentUserHandle').textContent = `@${u.username}`;
+  const roleEl = $('#currentUserRole');
+  roleEl.textContent = isDev ? 'DEV' : 'USER';
+  roleEl.className = `role-badge${isDev ? ' dev' : ''}`;
+  $('#nav-dev').classList.toggle('hidden', !isDev);
+
+  const banner = $('#impersonationBanner');
+  if (state.impersonatedBy) {
+    banner.classList.remove('hidden');
+    $('#impersonationText').textContent = `Viewing workspace as "${u.displayName}" (@${u.username}) — signed in from @${state.impersonatedBy.username}`;
+  } else {
+    banner.classList.add('hidden');
+  }
+
+  // Enforce permission hints on UI buttons
+  const canExport = isDev || u.permissions?.canExport !== false;
+  $('#exportCsvBtn').classList.toggle('hidden', state.view !== 'dashboard' || !canExport);
+  const jsonExport = document.querySelector('a[href^="/api/export/conversations.json"]');
+  if (jsonExport) {
+    jsonExport.href = `/api/export/conversations.json?token=${encodeURIComponent(state.token)}`;
+    jsonExport.classList.toggle('hidden', !canExport);
+  }
+}
+
+// Bootstrap & Refreshers
+async function bootstrap() {
+  if (!state.token) {
+    showAuthOverlay('user');
+    return;
+  }
+  const data = await api(`/api/bootstrap?range=${state.range}`);
+  state.user = data.user || null;
+  state.impersonatedBy = data.impersonatedBy || null;
+  state.mode = data.mode;
+  state.settings = data.settings || {};
+  state.stages = data.stages || [];
+  state.tagPalette = data.tagPalette || {};
+  state.waStatus = data.waStatus || { state: 'idle' };
+  state.analytics = data.analytics;
+  state.templates = data.templates || [];
+  state.campaigns = data.campaigns || [];
+  state.autoReplies = data.autoReplies || [];
+
+  hideAuthOverlay();
+  renderUserUi();
+  populateStaticSelects();
+  renderModeUi();
+  renderWaStatus();
+  renderDashboard();
+  await refreshConversations();
+  renderSharing();
+  renderAutoReplies();
+  if (state.user?.role === 'dev' && state.view === 'dev') {
+    await refreshDevConsole();
+  }
+}
+
+function populateStaticSelects() {
+  const stageOpts = state.stages.map((s) => `<option value="${esc(s.key)}">${esc(s.label)}</option>`).join('');
+  $('#inboxStageFilter').innerHTML = `<option value="all">All stages</option>${stageOpts}`;
+  $('#newContactStage').innerHTML = stageOpts;
+
+  const tagNames = Object.keys(state.tagPalette);
+  $('#inboxTagFilter').innerHTML = `<option value="all">All tags</option>${tagNames.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}`;
+
+  $('#settingShareLink').value = state.settings.defaultShareLink || '';
+  $('#settingDelayMs').value = state.settings.safeDelayMs || 2500;
+  $('#cmpShareLink').value = state.settings.defaultShareLink || '';
+}
+
+function renderModeUi() {
+  const isLive = state.mode === 'live';
+  $('#modeDemoBtn').classList.toggle('active', !isLive);
+  $('#modeLiveBtn').classList.toggle('active', isLive);
+  $('#modePill').textContent = isLive ? 'Live WhatsApp Web' : 'Demo data';
+  $('#modePill').classList.toggle('live', isLive);
+  $('#composerModeHint').textContent = isLive
+    ? (state.waStatus.state === 'connected' ? 'Sends directly via WhatsApp Web' : 'Connect WhatsApp Web to send live')
+    : 'Demo reply (saved locally)';
+}
+
+async function refreshAnalytics() {
+  state.analytics = await api(`/api/analytics?mode=${state.mode}&range=${state.range}`);
+  renderDashboard();
+}
+
+async function refreshConversations() {
+  const params = new URLSearchParams({ mode: state.mode, ...state.filters });
+  const [filteredRes, allRes] = await Promise.all([
+    api(`/api/conversations?${params.toString()}`),
+    api(`/api/conversations?mode=${state.mode}`),
+  ]);
+  state.conversations = filteredRes.items || [];
+  state.allConversations = allRes.items || [];
+
+  const totalUnread = state.allConversations.reduce((s, c) => s + (c.unreadCount || 0), 0);
+  const badge = $('#unreadBadge');
+  badge.textContent = totalUnread;
+  badge.classList.toggle('hidden', totalUnread === 0);
+
+  renderChatList();
+  if (state.view === 'pipeline') renderPipeline();
+  if (state.view === 'sharing') renderRecipientGrid();
+}
+
+async function refreshTemplatesAndCampaigns() {
+  const [tRes, cRes] = await Promise.all([api('/api/templates'), api('/api/campaigns')]);
+  state.templates = tRes.items || [];
+  state.campaigns = cRes.items || [];
+  renderSharing();
+}
+
+// Dashboard Rendering
+function renderDashboard() {
+  const a = state.analytics;
+  if (!a) return;
+  const k = a.kpis;
+  const msgDelta = k.messageDeltaPct === null ? '' : `<span class="delta ${k.messageDeltaPct >= 0 ? 'up' : 'warn'}">${k.messageDeltaPct >= 0 ? '+' : ''}${k.messageDeltaPct}% vs prev</span>`;
+  const respDelta = k.responseDeltaMin === null ? '' : `<span class="delta ${k.responseDeltaMin <= 0 ? 'up' : 'warn'}">${k.responseDeltaMin > 0 ? '+' : ''}${k.responseDeltaMin}m</span>`;
+
+  $('#kpiGrid').innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-label">Messages (${a.rangeDays}d)</div>
+      <div class="kpi-value">${k.totalMessages}</div>
+      <div class="kpi-meta">${k.inboundMessages} in · ${k.outboundMessages} out ${msgDelta}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Avg First Response</div>
+      <div class="kpi-value">${k.avgFirstResponseMin}m</div>
+      <div class="kpi-meta">${k.under5MinPct}% under 5 min ${respDelta}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Conversations</div>
+      <div class="kpi-value">${k.totalConversations}</div>
+      <div class="kpi-meta"><span class="delta ${k.needsReplyCount > 0 ? 'warn' : 'up'}">${k.needsReplyCount} need reply</span> · ${k.unreadConversations} unread</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Open Pipeline</div>
+      <div class="kpi-value">${formatINR(k.pipelineValue)}</div>
+      <div class="kpi-meta">Won: ${formatINR(k.wonValue)} (${k.conversionRate}%)</div>
+    </div>
+  `;
+
+  renderVolumeChart(a.dailySeries);
+  renderPipelineBars(a.pipeline);
+  renderHeatmap(a.hourlyHeatmap);
+  renderResponseBuckets(a.responseBuckets);
+  renderTopContacts(a.topContacts);
+  renderTagsAndAgents(a.tagBreakdown, a.agentWorkload);
+}
+
+function renderVolumeChart(series) {
+  const wrap = $('#volumeChart');
+  if (!series || !series.length) {
+    wrap.innerHTML = '<p class="panel-sub">No messages yet in this window.</p>';
+    return;
+  }
+  const width = Math.max(520, series.length * 36);
+  const height = 210;
+  const pad = { top: 14, right: 12, bottom: 28, left: 32 };
+  const innerW = width - pad.left - pad.right;
+  const innerH = height - pad.top - pad.bottom;
+  const maxVal = Math.max(4, ...series.map((d) => Math.max(d.inbound, d.outbound)));
+  const slot = innerW / series.length;
+  const barW = Math.min(14, Math.max(5, slot * 0.32));
+
+  const gridLines = [0, 0.5, 1].map((f) => {
+    const y = pad.top + innerH * (1 - f);
+    const val = Math.round(maxVal * f);
+    return `
+      <line x1="${pad.left}" x2="${width - pad.right}" y1="${y}" y2="${y}" stroke="#ebeeeb" stroke-dasharray="3 3" />
+      <text x="${pad.left - 6}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="#667781" font-family="JetBrains Mono, monospace">${val}</text>
+    `;
+  }).join('');
+
+  const bars = series.map((d, i) => {
+    const cx = pad.left + i * slot + slot / 2;
+    const hIn = (d.inbound / maxVal) * innerH;
+    const hOut = (d.outbound / maxVal) * innerH;
+    const showLabel = series.length <= 14 || i % 2 === 0;
+    return `
+      <g class="chart-col" data-tip="${esc(`${d.label}: ${d.inbound} in · ${d.outbound} out`)}">
+        <rect x="${cx - slot / 2}" y="${pad.top}" width="${slot}" height="${innerH}" fill="transparent" />
+        <rect x="${cx - barW - 1}" y="${pad.top + innerH - hIn}" width="${barW}" height="${Math.max(0, hIn)}" rx="3" fill="#008069" />
+        <rect x="${cx + 1}" y="${pad.top + innerH - hOut}" width="${barW}" height="${Math.max(0, hOut)}" rx="3" fill="#0ea5e9" />
+        ${showLabel ? `<text x="${cx}" y="${height - 8}" text-anchor="middle" font-size="10" fill="#667781" font-family="JetBrains Mono, monospace">${esc(d.label.split(' ')[0])}</text>` : ''}
+      </g>
+    `;
+  }).join('');
+
+  wrap.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="100%" style="min-width:460px;height:210px;display:block">${gridLines}${bars}</svg>`;
+
+  const tip = document.createElement('div');
+  tip.className = 'chart-tooltip hidden';
+  wrap.appendChild(tip);
+
+  wrap.querySelectorAll('.chart-col').forEach((g) => {
+    g.addEventListener('mouseenter', () => {
+      tip.textContent = g.dataset.tip;
+      tip.classList.remove('hidden');
+    });
+    g.addEventListener('mousemove', (e) => {
+      const rect = wrap.getBoundingClientRect();
+      tip.style.left = `${Math.min(rect.width - 150, e.clientX - rect.left + 10)}px`;
+      tip.style.top = `${Math.max(0, e.clientY - rect.top - 32)}px`;
+    });
+    g.addEventListener('mouseleave', () => tip.classList.add('hidden'));
+  });
+}
+
+function renderPipelineBars(pipeline = []) {
+  const maxCount = Math.max(1, ...pipeline.map((p) => p.count));
+  $('#pipelineChart').innerHTML = pipeline.map((p) => `
+    <div class="bar-row">
+      <div class="bar-label">${esc(p.label)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(p.count / maxCount) * 100}%;background:${p.color}"></div></div>
+      <div class="bar-stat">${p.count} · ${p.sharePct}%</div>
+    </div>
+  `).join('');
+}
+
+function renderHeatmap(matrix = []) {
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const maxVal = Math.max(1, ...matrix.flat());
+  const shades = ['#edf1ee', '#c7e8df', '#79c9b6', '#219b82', '#006b56'];
+
+  let html = '<div class="heatmap-grid"><div></div>';
+  for (let h = 0; h < 24; h++) {
+    html += `<div class="hm-hour">${h % 3 === 0 ? h : ''}</div>`;
+  }
+  matrix.forEach((row, rIdx) => {
+    html += `<div class="hm-label">${days[rIdx]}</div>`;
+    row.forEach((val, hIdx) => {
+      const level = val === 0 ? 0 : Math.min(4, Math.ceil((val / maxVal) * 4));
+      html += `<div class="hm-cell" style="background:${shades[level]}" title="${days[rIdx]} ${String(hIdx).padStart(2, '0')}:00 — ${val} inbound"></div>`;
+    });
+  });
+  html += '</div>';
+  $('#heatmapChart').innerHTML = html;
+}
+
+function renderResponseBuckets(buckets = []) {
+  const maxCount = Math.max(1, ...buckets.map((b) => b.count));
+  $('#responseChart').innerHTML = buckets.map((b) => `
+    <div class="bar-row">
+      <div class="bar-label">${esc(b.label)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(b.count / maxCount) * 100}%;background:#008069"></div></div>
+      <div class="bar-stat">${b.count}</div>
+    </div>
+  `).join('');
+}
+
+function renderTopContacts(contacts = []) {
+  const body = $('#topContactsBody');
+  if (!contacts.length) {
+    body.innerHTML = '<tr><td colspan="4" style="color:var(--muted)">No conversations yet.</td></tr>';
+    return;
+  }
+  body.innerHTML = contacts.map((c) => {
+    const s = stageInfo(c.stage);
+    return `
+      <tr class="clickable" data-open-chat="${esc(c.id)}">
+        <td><strong>${esc(c.name)}</strong><div style="font-size:11.5px;color:var(--muted)">${esc(c.company)}</div></td>
+        <td><span class="stage-badge"><i style="background:${s.color}"></i>${esc(s.label)}</span></td>
+        <td class="num">${c.recentMessages}</td>
+        <td class="num">${formatINR(c.dealValue)}</td>
+      </tr>
+    `;
+  }).join('');
+  body.querySelectorAll('[data-open-chat]').forEach((row) => {
+    row.addEventListener('click', () => openConversation(row.dataset.openChat));
+  });
+}
+
+function renderTagsAndAgents(tags = [], agents = []) {
+  $('#tagBars').innerHTML = tags.length
+    ? tags.map((t) => `<span class="tag-pill"><span class="dot" style="background:${state.tagPalette[t.tag] || '#64748b'}"></span>${esc(t.tag)} <strong style="font-family:var(--font-mono)">${t.count}</strong></span>`).join('')
+    : '<span class="panel-sub">No tags applied yet.</span>';
+
+  $('#agentList').innerHTML = agents.map((ag) => `
+    <div class="agent-row">
+      <div class="agent-name"><span class="agent-avatar">${esc(initials(ag.agent))}</span>${esc(ag.agent)}</div>
+      <div class="agent-metrics">${ag.chats} chats · ${ag.avgResponseMin || 0}m avg</div>
+    </div>
+  `).join('');
+}
+
+// Inbox Rendering
+function renderChatList() {
+  const listEl = $('#chatList');
+  if (!state.conversations.length) {
+    listEl.innerHTML = `<div style="padding:24px 16px;text-align:center;color:var(--muted);font-size:12.5px">No matching conversations.<br>${state.mode === 'live' && state.waStatus.state !== 'connected' ? 'Link WhatsApp Web QR to sync live chats.' : 'Try adjusting filters.'}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = state.conversations.map((c) => {
+    const isActive = c.id === state.activeChatId;
+    return `
+      <div class="chat-item${isActive ? ' active' : ''}" data-chat-id="${esc(c.id)}">
+        <div class="avatar">${esc(initials(c.name))}</div>
+        <div class="chat-item-body">
+          <div class="chat-item-top">
+            <span class="chat-name">${c.starred ? '★ ' : ''}${esc(c.name)}</span>
+            <span class="chat-time">${esc(relTime(c.lastMessageAt))}</span>
+          </div>
+          <div class="chat-snippet">${c.lastMessageFromMe ? 'You: ' : ''}${esc(c.lastMessageText || 'No messages yet')}</div>
+          <div class="chat-item-foot">
+            <div class="chat-mini-tags">
+              ${(c.tags || []).slice(0, 2).map((t) => `<span class="mini-tag">${esc(t)}</span>`).join('')}
+            </div>
+            ${c.unreadCount > 0 ? `<span class="unread-dot">${c.unreadCount}</span>` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  listEl.querySelectorAll('.chat-item').forEach((el) => {
+    el.addEventListener('click', () => openConversation(el.dataset.chatId));
+  });
+}
+
+async function openConversation(chatId) {
+  if (state.view !== 'inbox') switchView('inbox');
+  state.activeChatId = chatId;
+  try {
+    const chat = await api(`/api/conversations/${encodeURIComponent(chatId)}?mode=${state.mode}`);
+    state.activeChat = chat;
+    $('#inboxLayout').classList.add('chat-open');
+    renderThread();
+    renderDrawer();
+
+    if (chat.unreadCount > 0) {
+      chat.unreadCount = 0;
+      api(`/api/conversations/${encodeURIComponent(chatId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ mode: state.mode, unreadCount: 0 }),
+      }).then(() => refreshConversations()).catch(() => {});
+    } else {
+      refreshConversations();
+    }
+  } catch (err) {
+    toast(`Could not load conversation: ${err.message}`, true);
+  }
+}
+
+function renderThread() {
+  const chat = state.activeChat;
+  if (!chat) {
+    $('#threadEmpty').classList.remove('hidden');
+    $('#threadActive').classList.add('hidden');
+    return;
+  }
+  $('#threadEmpty').classList.add('hidden');
+  $('#threadActive').classList.remove('hidden');
+  const s = stageInfo(chat.stage);
+
+  $('#threadAvatar').textContent = initials(chat.name);
+  $('#threadName').textContent = chat.name;
+  $('#threadStageBadge').innerHTML = `<span class="stage-badge"><i style="background:${s.color}"></i>${esc(s.label)}</span>`;
+  $('#threadPhone').textContent = `${chat.phone || ''}${chat.company ? ' · ' + chat.company : ''}`;
+
+  const starBtn = $('#toggleStarBtn');
+  starBtn.textContent = chat.starred ? '★' : '☆';
+  starBtn.classList.toggle('starred', Boolean(chat.starred));
+
+  $('#openWaDirectBtn').href = toWaLink(chat.phone || chat.id);
+
+  // Template dropdown inside composer
+  $('#quickTemplateSelect').innerHTML = `<option value="">Insert template…</option>${state.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}`;
+
+  const scroll = $('#messagesScroll');
+  scroll.innerHTML = (chat.messages || []).map((m) => {
+    const ticks = m.fromMe ? (m.status === 'read' ? '✓✓' : '✓') : '';
+    const time = new Date(m.timestamp).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
+    return `
+      <div class="msg-bubble ${m.fromMe ? 'out' : 'in'}">
+        <div>${esc(m.text)}</div>
+        <div class="msg-foot"><span>${time}</span><span>${ticks}</span></div>
+      </div>
+    `;
+  }).join('');
+  scroll.scrollTop = scroll.scrollHeight;
+}
+
+function renderDrawer() {
+  const drawer = $('#contactDrawer');
+  const chat = state.activeChat;
+  if (!chat || !state.drawerOpen) {
+    drawer.classList.add('hidden');
+    return;
+  }
+  drawer.classList.remove('hidden');
+
+  const allTags = Object.keys(state.tagPalette);
+  const currentTags = new Set(chat.tags || []);
+  const owners = state.settings.agents || ['Aarav', 'Neha', 'Kabir'];
+
+  $('#drawerBody').innerHTML = `
+    <label class="field">
+      <span>Display Name</span>
+      <input type="text" id="drName" value="${esc(chat.name)}" />
+    </label>
+    <div class="form-row-2">
+      <label class="field">
+        <span>Company</span>
+        <input type="text" id="drCompany" value="${esc(chat.company || '')}" />
+      </label>
+      <label class="field">
+        <span>Deal Value (₹)</span>
+        <input type="number" id="drValue" value="${Number(chat.dealValue || 0)}" min="0" step="500" />
+      </label>
+    </div>
+    <div class="form-row-2">
+      <label class="field">
+        <span>Pipeline Stage</span>
+        <select id="drStage">${state.stages.map((s) => `<option value="${esc(s.key)}"${s.key === chat.stage ? ' selected' : ''}>${esc(s.label)}</option>`).join('')}</select>
+      </label>
+      <label class="field">
+        <span>Owner</span>
+        <select id="drOwner">${owners.map((o) => `<option value="${esc(o)}"${o === chat.owner ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>
+      </label>
+    </div>
+    <button class="btn btn-primary btn-sm" id="saveContactMetaBtn">Save CRM Fields</button>
+
+    <div class="divider"></div>
+    <div class="field">
+      <span>Tags</span>
+      <div class="tag-editor" id="drTagEditor">
+        ${allTags.map((t) => `<button type="button" class="tag-toggle${currentTags.has(t) ? ' on' : ''}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="field">
+      <span>Internal Notes</span>
+      <div style="display:flex;gap:6px">
+        <input type="text" id="drNoteInput" placeholder="Add call or follow-up note…" />
+        <button class="btn btn-ghost btn-sm" id="addNoteBtn">Add</button>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:7px" id="drNotesList">
+      ${(chat.notes || []).length
+        ? (chat.notes || []).map((n) => `
+          <div class="note-item">
+            <div>${esc(n.text)}</div>
+            <div class="note-meta">
+              <span>${esc(n.author)} · ${esc(relTime(n.createdAt))}</span>
+              <button class="text-link" style="color:var(--danger)" data-del-note="${esc(n.id)}">Delete</button>
+            </div>
+          </div>
+        `).join('')
+        : '<span class="panel-sub">No internal notes yet.</span>'}
+    </div>
+  `;
+
+  $('#saveContactMetaBtn').addEventListener('click', async () => {
+    const patch = {
+      mode: state.mode,
+      name: $('#drName').value.trim(),
+      company: $('#drCompany').value.trim(),
+      dealValue: Number($('#drValue').value || 0),
+      stage: $('#drStage').value,
+      owner: $('#drOwner').value,
+    };
+    state.activeChat = await api(`/api/conversations/${encodeURIComponent(chat.id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+    renderThread();
+    refreshConversations();
+    toast('CRM details saved');
+  });
+
+  $('#drTagEditor').querySelectorAll('.tag-toggle').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const tag = btn.dataset.tag;
+      const nextTags = new Set(state.activeChat.tags || []);
+      if (nextTags.has(tag)) nextTags.delete(tag);
+      else nextTags.add(tag);
+      state.activeChat = await api(`/api/conversations/${encodeURIComponent(chat.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ mode: state.mode, tags: Array.from(nextTags) }),
+      });
+      renderDrawer();
+      refreshConversations();
+    });
+  });
+
+  $('#addNoteBtn').addEventListener('click', async () => {
+    const text = $('#drNoteInput').value.trim();
+    if (!text) return;
+    const note = await api(`/api/conversations/${encodeURIComponent(chat.id)}/notes`, {
+      method: 'POST',
+      body: JSON.stringify({ mode: state.mode, text }),
+    });
+    state.activeChat.notes = [note, ...(state.activeChat.notes || [])];
+    renderDrawer();
+    toast('Note added');
+  });
+
+  $('#drNotesList').querySelectorAll('[data-del-note]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const noteId = btn.dataset.delNote;
+      await api(`/api/conversations/${encodeURIComponent(chat.id)}/notes/${encodeURIComponent(noteId)}?mode=${state.mode}`, { method: 'DELETE' });
+      state.activeChat.notes = (state.activeChat.notes || []).filter((n) => n.id !== noteId);
+      renderDrawer();
+    });
+  });
+}
+
+async function sendCurrentMessage() {
+  if (!state.activeChat) return;
+  const input = $('#composerInput');
+  const text = input.value.trim();
+  if (!text) return;
+  const btn = $('#sendMsgBtn');
+  btn.disabled = true;
+  try {
+    const result = await api(`/api/conversations/${encodeURIComponent(state.activeChat.id)}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ mode: state.mode, text }),
+    });
+    input.value = '';
+    if (!state.activeChat.messages.some((m) => m.id === result.message.id)) {
+      state.activeChat.messages.push(result.message);
+    }
+    renderThread();
+    refreshConversations();
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Pipeline Rendering
+function renderPipeline() {
+  const chats = state.allConversations;
+  const totalVal = chats.filter((c) => c.stage !== 'lost').reduce((s, c) => s + Number(c.dealValue || 0), 0);
+  $('#pipelineSummaryText').textContent = `${chats.length} contacts · Active pipeline ${formatINR(totalVal)}`;
+
+  const isBoard = state.pipelineView === 'board';
+  $('#pipelineBoard').classList.toggle('hidden', !isBoard);
+  $('#pipelineTableWrap').classList.toggle('hidden', isBoard);
+
+  if (isBoard) {
+    $('#pipelineBoard').innerHTML = state.stages.map((st) => {
+      const items = chats.filter((c) => c.stage === st.key);
+      const sum = items.reduce((s, c) => s + Number(c.dealValue || 0), 0);
+      return `
+        <div class="kanban-col">
+          <div class="kanban-head">
+            <span><i style="background:${st.color}"></i>${esc(st.label)}</span>
+            <span class="kanban-sum">${items.length} · ${formatINR(sum)}</span>
+          </div>
+          ${items.map((c) => `
+            <div class="deal-card" data-open-chat="${esc(c.id)}">
+              <div class="deal-name">${esc(c.name)}</div>
+              <div class="deal-co">${esc(c.company || c.phone)}</div>
+              <div class="deal-foot">
+                <span>${formatINR(c.dealValue)}</span>
+                <span style="color:var(--muted)">${esc(c.owner)}</span>
+              </div>
+            </div>
+          `).join('') || '<span class="panel-sub" style="padding:8px 2px">No deals</span>'}
+        </div>
+      `;
+    }).join('');
+    $('#pipelineBoard').querySelectorAll('[data-open-chat]').forEach((el) => {
+      el.addEventListener('click', () => openConversation(el.dataset.openChat));
+    });
+  } else {
+    $('#pipelineTableBody').innerHTML = chats.map((c) => {
+      const s = stageInfo(c.stage);
+      return `
+        <tr>
+          <td><strong>${esc(c.name)}</strong><div style="font-size:11.5px;color:var(--muted);font-family:var(--font-mono)">${esc(c.phone)}</div></td>
+          <td>${esc(c.company || '—')}</td>
+          <td><span class="stage-badge"><i style="background:${s.color}"></i>${esc(s.label)}</span></td>
+          <td>${esc(c.owner)}</td>
+          <td>${(c.tags || []).map((t) => `<span class="mini-tag">${esc(t)}</span>`).join(' ')}</td>
+          <td class="num">${formatINR(c.dealValue)}</td>
+          <td><button class="text-link" data-open-chat="${esc(c.id)}">Open &rarr;</button></td>
+        </tr>
+      `;
+    }).join('');
+    $('#pipelineTableBody').querySelectorAll('[data-open-chat]').forEach((el) => {
+      el.addEventListener('click', () => openConversation(el.dataset.openChat));
+    });
+  }
+}
+
+// Sharing & Templates
+function renderSharing() {
+  $('#cmpTemplateSelect').innerHTML = `<option value="">Custom message</option>${state.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}`;
+  if (!$('#cmpBody').value && state.templates[0]) {
+    $('#cmpBody').value = state.templates[0].body;
+  }
+  renderRecipientGrid();
+  updateSharePreview();
+
+  $('#templateList').innerHTML = state.templates.map((t) => `
+    <div class="tpl-card">
+      <div class="tpl-top">
+        <span class="tpl-name">${esc(t.name)}</span>
+        <span class="tpl-cat">${esc(t.category)} · ${t.usageCount || 0} uses</span>
+      </div>
+      <div class="tpl-body">${esc(t.body)}</div>
+      <div class="tpl-actions">
+        <button class="btn btn-ghost btn-sm" data-use-tpl="${esc(t.id)}">Use in Share</button>
+        <button class="btn btn-ghost btn-sm" data-edit-tpl="${esc(t.id)}">Edit</button>
+        <button class="btn btn-ghost btn-sm" style="color:var(--danger)" data-del-tpl="${esc(t.id)}">Delete</button>
+      </div>
+    </div>
+  `).join('');
+
+  $('#templateList').querySelectorAll('[data-use-tpl]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const tpl = state.templates.find((t) => t.id === b.dataset.useTpl);
+      if (!tpl) return;
+      $('#cmpTemplateSelect').value = tpl.id;
+      $('#cmpBody').value = tpl.body;
+      updateSharePreview();
+    });
+  });
+
+  $('#templateList').querySelectorAll('[data-edit-tpl]').forEach((b) => {
+    b.addEventListener('click', () => openTemplateModal(state.templates.find((t) => t.id === b.dataset.editTpl)));
+  });
+
+  $('#templateList').querySelectorAll('[data-del-tpl]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      await api(`/api/templates/${encodeURIComponent(b.dataset.delTpl)}`, { method: 'DELETE' });
+      refreshTemplatesAndCampaigns();
+      toast('Template deleted');
+    });
+  });
+
+  $('#campaignList').innerHTML = state.campaigns.length
+    ? state.campaigns.slice(0, 6).map((c) => `
+      <div class="cmp-card">
+        <div class="tpl-top">
+          <span class="tpl-name">${esc(c.name)}</span>
+          <span class="tpl-cat">${c.method === 'wa_link' ? 'wa.me links' : 'WA Web'}</span>
+        </div>
+        <div class="cmp-stats">${c.sentCount}/${c.totalRecipients} sent · ${c.segment} · ${relTime(c.createdAt)}</div>
+      </div>
+    `).join('')
+    : '<span class="panel-sub">No campaigns sent yet.</span>';
+}
+
+function renderRecipientGrid() {
+  const validIds = new Set(state.allConversations.map((c) => c.id));
+  for (const id of state.selectedRecipients) {
+    if (!validIds.has(id)) state.selectedRecipients.delete(id);
+  }
+  $('#recipientGrid').innerHTML = state.allConversations.map((c) => `
+    <label class="rec-chip">
+      <input type="checkbox" value="${esc(c.id)}"${state.selectedRecipients.has(c.id) ? ' checked' : ''} />
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.name)}</span>
+    </label>
+  `).join('') || '<span class="panel-sub">No contacts in this workspace yet.</span>';
+
+  $('#recipientGrid').querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      if (cb.checked) state.selectedRecipients.add(cb.value);
+      else state.selectedRecipients.delete(cb.value);
+      $('#selectedCount').textContent = state.selectedRecipients.size;
+      updateSharePreview();
+    });
+  });
+  $('#selectedCount').textContent = state.selectedRecipients.size;
+}
+
+function updateSharePreview() {
+  const firstId = Array.from(state.selectedRecipients)[0];
+  const contact = state.allConversations.find((c) => c.id === firstId) || state.allConversations[0] || {
+    name: 'Priya Nair',
+    company: 'Kaveri Studio',
+    owner: state.settings.defaultAgent || 'Aarav',
+  };
+  $('#cmpPreviewText').textContent = renderTemplateText($('#cmpBody').value, contact);
+}
+
+function openTemplateModal(tpl = null) {
+  const form = $('#templateForm');
+  form.reset();
+  form.id.value = tpl?.id || '';
+  form.name.value = tpl?.name || '';
+  form.category.value = tpl?.category || 'Sales';
+  form.body.value = tpl?.body || '';
+  $('#tplModalTitle').textContent = tpl ? 'Edit Template' : 'New Template';
+  $('#templateModal').classList.remove('hidden');
+}
+
+// WhatsApp Web Login Status Rendering
+function renderWaStatus() {
+  const s = state.waStatus || { state: 'idle' };
+  const labelMap = {
+    idle: 'Not connected',
+    connecting: 'Connecting…',
+    qr_ready: 'Scan QR Code',
+    connected: 'Connected',
+    reconnecting: 'Reconnecting…',
+    logged_out: 'Logged out',
+    error: 'Connection error',
+  };
+
+  const dot = $('#waDot');
+  dot.className = `status-dot ${s.state}`;
+  $('#waSidebarLabel').textContent = s.state === 'connected' ? (s.user?.name || 'WhatsApp Linked') : (state.mode === 'demo' ? 'Demo Workspace' : 'WA Disconnected');
+  $('#waSidebarSub').textContent = s.state === 'connected' ? (s.user?.phone || 'Live sync active') : (s.state === 'qr_ready' ? 'QR ready — scan now' : 'Click to link WhatsApp Web QR');
+
+  const badge = $('#connBadge');
+  badge.className = `conn-badge ${s.state}`;
+  badge.textContent = labelMap[s.state] || s.state;
+
+  const isConnected = s.state === 'connected';
+  const showQr = s.state === 'qr_ready' && s.qrDataUrl;
+
+  $('#qrPlaceholder').classList.toggle('hidden', isConnected || showQr);
+  $('#qrImage').classList.toggle('hidden', !showQr);
+  $('#qrConnectedCard').classList.toggle('hidden', !isConnected);
+
+  if (showQr) $('#qrImage').src = s.qrDataUrl;
+  if (isConnected) {
+    $('#connUserName').textContent = s.user?.name || 'WhatsApp Connected';
+    $('#connUserPhone').textContent = s.user?.phone || '';
+    $('#syncedChatsNum').textContent = s.syncedChats || 0;
+    $('#syncedMsgsNum').textContent = s.syncedMessages || 0;
+  }
+
+  const errBanner = $('#waErrorBanner');
+  errBanner.textContent = s.lastError || '';
+  errBanner.classList.toggle('hidden', !s.lastError);
+
+  $('#waConnectBtn').classList.toggle('hidden', isConnected || s.state === 'connecting');
+  $('#waDisconnectBtn').classList.toggle('hidden', !(isConnected || s.state === 'qr_ready' || s.state === 'reconnecting'));
+  $('#waLogoutBtn').classList.toggle('hidden', !(isConnected || s.hasSavedSession));
+
+  renderModeUi();
+}
+
+// Event Listeners
+$$('.nav-item').forEach((btn) => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+$('#openSidebarBtn').addEventListener('click', () => $('#sidebar').classList.add('open'));
+$('#closeSidebarBtn').addEventListener('click', () => $('#sidebar').classList.remove('open'));
+$('#sidebarSessionCard').addEventListener('click', () => switchView('connect'));
+$('#openInboxFromDash').addEventListener('click', () => switchView('inbox'));
+
+$('#modeDemoBtn').addEventListener('click', async () => {
+  await api('/api/mode', { method: 'POST', body: JSON.stringify({ mode: 'demo' }) });
+  state.mode = 'demo';
+  state.activeChatId = null;
+  state.activeChat = null;
+  renderModeUi();
+  await Promise.all([refreshAnalytics(), refreshConversations()]);
+  renderThread();
+  renderDrawer();
+  toast('Switched to Demo Workspace');
+});
+
+$('#modeLiveBtn').addEventListener('click', async () => {
+  await api('/api/mode', { method: 'POST', body: JSON.stringify({ mode: 'live' }) });
+  state.mode = 'live';
+  state.activeChatId = null;
+  state.activeChat = null;
+  renderModeUi();
+  await Promise.all([refreshAnalytics(), refreshConversations()]);
+  renderThread();
+  renderDrawer();
+  if (state.waStatus.state !== 'connected') {
+    toast('Switched to Live WA — scan QR under WhatsApp Login');
+  }
+});
+
+$('#rangeControl').querySelectorAll('button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    $('#rangeControl').querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.range = Number(btn.dataset.range);
+    refreshAnalytics();
+  });
+});
+
+$('#exportCsvBtn').addEventListener('click', () => {
+  window.open(`/api/export/analytics.csv?mode=${state.mode}&range=${state.range}&token=${encodeURIComponent(state.token)}`, '_blank');
+});
+
+// Inbox Controls
+let searchTimer;
+$('#chatSearchInput').addEventListener('input', (e) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    state.filters.q = e.target.value;
+    refreshConversations();
+  }, 180);
+});
+
+$('#inboxBucketChips').querySelectorAll('button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    $('#inboxBucketChips').querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.filters.bucket = btn.dataset.bucket;
+    refreshConversations();
+  });
+});
+
+$('#inboxStageFilter').addEventListener('change', (e) => {
+  state.filters.stage = e.target.value;
+  refreshConversations();
+});
+$('#inboxTagFilter').addEventListener('change', (e) => {
+  state.filters.tag = e.target.value;
+  refreshConversations();
+});
+
+$('#backToListBtn').addEventListener('click', () => $('#inboxLayout').classList.remove('chat-open'));
+$('#toggleDetailsBtn').addEventListener('click', () => {
+  state.drawerOpen = !state.drawerOpen;
+  renderDrawer();
+});
+$('#closeDrawerBtn').addEventListener('click', () => {
+  state.drawerOpen = false;
+  renderDrawer();
+});
+
+$('#toggleStarBtn').addEventListener('click', async () => {
+  if (!state.activeChat) return;
+  state.activeChat = await api(`/api/conversations/${encodeURIComponent(state.activeChat.id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ mode: state.mode, starred: !state.activeChat.starred }),
+  });
+  renderThread();
+  refreshConversations();
+});
+
+$('#quickTemplateSelect').addEventListener('change', (e) => {
+  const tpl = state.templates.find((t) => t.id === e.target.value);
+  if (!tpl || !state.activeChat) return;
+  $('#composerInput').value = renderTemplateText(tpl.body, state.activeChat);
+  e.target.value = '';
+  $('#composerInput').focus();
+});
+
+$('#sendMsgBtn').addEventListener('click', sendCurrentMessage);
+$('#composerInput').addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    e.preventDefault();
+    sendCurrentMessage();
+  }
+});
+
+// Pipeline View Toggle
+$('#pipelineViewToggle').querySelectorAll('button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    $('#pipelineViewToggle').querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.pipelineView = btn.dataset.pview;
+    renderPipeline();
+  });
+});
+
+// Sharing Composer Events
+$('#cmpTemplateSelect').addEventListener('change', (e) => {
+  const tpl = state.templates.find((t) => t.id === e.target.value);
+  if (tpl) $('#cmpBody').value = tpl.body;
+  updateSharePreview();
+});
+$('#cmpBody').addEventListener('input', updateSharePreview);
+$('#cmpShareLink').addEventListener('input', updateSharePreview);
+
+$$('.var-chips button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const area = $('#cmpBody');
+    const token = btn.dataset.var;
+    const start = area.selectionStart || area.value.length;
+    area.value = area.value.slice(0, start) + token + area.value.slice(area.selectionEnd || start);
+    area.focus();
+    updateSharePreview();
+  });
+});
+
+$('#segmentPresetSelect').addEventListener('change', (e) => {
+  const v = e.target.value;
+  if (!v) return;
+  state.selectedRecipients.clear();
+  if (v === 'all') {
+    state.allConversations.forEach((c) => state.selectedRecipients.add(c.id));
+  } else if (v.startsWith('stage:')) {
+    const st = v.split(':')[1];
+    state.allConversations.filter((c) => c.stage === st).forEach((c) => state.selectedRecipients.add(c.id));
+  } else if (v.startsWith('tag:')) {
+    const tg = v.split(':')[1];
+    state.allConversations.filter((c) => (c.tags || []).includes(tg)).forEach((c) => state.selectedRecipients.add(c.id));
+  }
+  renderRecipientGrid();
+  updateSharePreview();
+  e.target.value = '';
+});
+
+$('#runShareBtn').addEventListener('click', async () => {
+  const recipientIds = Array.from(state.selectedRecipients);
+  if (!recipientIds.length) return toast('Select at least one recipient first', true);
+  const tplId = $('#cmpTemplateSelect').value || null;
+  const tpl = state.templates.find((t) => t.id === tplId);
+  const btn = $('#runShareBtn');
+  btn.disabled = true;
+  try {
+    const res = await api('/api/campaigns/send', {
+      method: 'POST',
+      body: JSON.stringify({
+        mode: state.mode,
+        name: $('#cmpName').value.trim() || 'Quick Share',
+        method: $('#cmpMethod').value,
+        templateId: tplId,
+        templateName: tpl?.name || 'Custom Message',
+        body: $('#cmpBody').value.trim(),
+        shareLink: $('#cmpShareLink').value.trim(),
+        recipientIds,
+      }),
+    });
+
+    const wrap = $('#shareResultsWrap');
+    wrap.classList.remove('hidden');
+    wrap.innerHTML = `<div style="font-weight:700;font-size:13px;margin-bottom:4px">Done: ${res.campaign.sentCount} / ${res.campaign.totalRecipients} ready (${res.campaign.method === 'wa_link' ? 'wa.me links' : 'dispatched'})</div>` +
+      res.results.map((r) => `
+        <div class="result-row">
+          <div><strong>${esc(r.name || r.chatId)}</strong> <span style="color:var(--muted);font-family:var(--font-mono);font-size:11.5px">${esc(r.phone || '')}</span></div>
+          ${r.ok
+            ? `<a class="btn btn-ghost btn-sm" href="${esc(r.waLink)}" target="_blank" rel="noopener noreferrer">Open WhatsApp &rarr;</a>`
+            : `<span style="color:var(--danger)">${esc(r.error || 'Failed')}</span>`}
+        </div>
+      `).join('');
+
+    toast(`Share campaign recorded (${res.campaign.sentCount} ready)`);
+    refreshTemplatesAndCampaigns();
+    refreshConversations();
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// WhatsApp Web Connect Buttons
+$('#waConnectBtn').addEventListener('click', async () => {
+  try {
+    state.waStatus = await api('/api/wa/connect', { method: 'POST' });
+    renderWaStatus();
+    toast('Starting WhatsApp Web QR session…');
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+$('#waDisconnectBtn').addEventListener('click', async () => {
+  state.waStatus = await api('/api/wa/disconnect', { method: 'POST' });
+  renderWaStatus();
+  toast('Disconnected');
+});
+$('#waLogoutBtn').addEventListener('click', async () => {
+  state.waStatus = await api('/api/wa/logout', { method: 'POST' });
+  renderWaStatus();
+  toast('Session cleared');
+});
+
+// Settings & Reset Demo
+$('#saveSettingsBtn').addEventListener('click', async () => {
+  state.settings = await api('/api/settings', {
+    method: 'PATCH',
+    body: JSON.stringify({
+      defaultShareLink: $('#settingShareLink').value.trim(),
+      safeDelayMs: Number($('#settingDelayMs').value || 2500),
+    }),
+  });
+  $('#cmpShareLink').value = state.settings.defaultShareLink || '';
+  toast('Settings saved');
+});
+
+$('#resetDemoBtn').addEventListener('click', async () => {
+  await api('/api/demo/reset', { method: 'POST' });
+  await bootstrap();
+  toast('Demo data restored');
+});
+
+// Modals
+$('#newChatBtn').addEventListener('click', () => $('#newContactModal').classList.remove('hidden'));
+$('#newTemplateBtn').addEventListener('click', () => openTemplateModal());
+$$('[data-close]').forEach((btn) => {
+  btn.addEventListener('click', () => $(`#${btn.dataset.close}`).classList.add('hidden'));
+});
+
+$('#newContactForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const tags = String(fd.get('tags') || '').split(',').map((s) => s.trim()).filter(Boolean);
+  try {
+    const created = await api('/api/conversations', {
+      method: 'POST',
+      body: JSON.stringify({
+        mode: state.mode,
+        phone: fd.get('phone'),
+        name: fd.get('name'),
+        company: fd.get('company'),
+        stage: fd.get('stage'),
+        dealValue: Number(fd.get('dealValue') || 0),
+        tags,
+      }),
+    });
+    e.target.reset();
+    $('#newContactModal').classList.add('hidden');
+    await refreshConversations();
+    await openConversation(created.id);
+    toast('Contact added');
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+$('#templateForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    await api('/api/templates', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: fd.get('id') || undefined,
+        name: fd.get('name'),
+        category: fd.get('category'),
+        body: fd.get('body'),
+      }),
+    });
+    $('#templateModal').classList.add('hidden');
+    await refreshTemplatesAndCampaigns();
+    toast('Template saved');
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+// Auto-Replies UI
+const MATCH_LABELS = {
+  contains: 'Contains',
+  exact: 'Exact',
+  starts_with: 'Starts with',
+  any: 'Any message',
+};
+
+async function refreshAutoReplies() {
+  const res = await api('/api/auto-replies');
+  state.autoReplies = res.items || [];
+  state.settings.autoReplyEnabled = Boolean(res.enabled);
+  state.settings.autoReplyDelayMs = Number(res.delayMs ?? 1200);
+  renderAutoReplies();
+}
+
+function renderAutoReplies() {
+  const listEl = $('#autoReplyList');
+  if (!listEl) return;
+
+  const masterOn = state.settings.autoReplyEnabled !== false;
+  $('#autoReplyMasterToggle').checked = masterOn;
+  $('#autoReplyMasterLabel').textContent = masterOn ? 'ON' : 'OFF';
+  $('#arDelayInput').value = state.settings.autoReplyDelayMs ?? 1200;
+
+  if (!state.autoReplies.length) {
+    listEl.innerHTML = `<div class="empty-state" style="padding:24px"><h3>No auto-replies yet</h3><p>Click <strong>+ Add Reply</strong> to automatically reply when a matching message arrives on WhatsApp.</p></div>`;
+    return;
+  }
+
+  listEl.innerHTML = state.autoReplies.map((r) => `
+    <div class="ar-card${r.enabled ? '' : ' disabled'}">
+      <div class="ar-head">
+        <div class="ar-title-row">
+          <span class="ar-name">${esc(r.name || 'Custom Reply')}</span>
+          <span class="ar-match-pill">${esc(MATCH_LABELS[r.matchType] || r.matchType)}${r.matchType === 'any' ? '' : `: ${esc(r.keyword)}`}</span>
+        </div>
+        <label class="toggle-wrap" title="Toggle this rule">
+          <input type="checkbox" data-toggle-ar="${esc(r.id)}"${r.enabled ? ' checked' : ''} />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="ar-reply">${esc(r.reply)}</div>
+      <div class="ar-foot">
+        <span>${r.hitCount || 0} sent · Cooldown ${r.cooldownMin ?? 15}m${r.skipGroups !== false ? ' · Skips groups' : ''}</span>
+        <div class="tpl-actions">
+          <button class="btn btn-ghost btn-sm" data-edit-ar="${esc(r.id)}">Edit</button>
+          <button class="btn btn-ghost btn-sm" style="color:var(--danger)" data-del-ar="${esc(r.id)}">Delete</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  listEl.querySelectorAll('[data-toggle-ar]').forEach((cb) => {
+    cb.addEventListener('change', async () => {
+      try {
+        await api(`/api/auto-replies/${encodeURIComponent(cb.dataset.toggleAr)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ enabled: cb.checked }),
+        });
+        await refreshAutoReplies();
+        toast(cb.checked ? 'Auto-reply enabled' : 'Auto-reply paused');
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  });
+
+  listEl.querySelectorAll('[data-edit-ar]').forEach((btn) => {
+    btn.addEventListener('click', () => openAutoReplyModal(state.autoReplies.find((r) => r.id === btn.dataset.editAr)));
+  });
+
+  listEl.querySelectorAll('[data-del-ar]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await api(`/api/auto-replies/${encodeURIComponent(btn.dataset.delAr)}`, { method: 'DELETE' });
+        await refreshAutoReplies();
+        toast('Auto-reply deleted');
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  });
+}
+
+function syncArKeywordVisibility() {
+  const isAny = $('#arMatchTypeSelect').value === 'any';
+  $('#arKeywordField').classList.toggle('hidden', isAny);
+}
+
+function openAutoReplyModal(rule = null) {
+  const form = $('#autoReplyForm');
+  form.reset();
+  form.id.value = rule?.id || '';
+  form.name.value = rule?.name || '';
+  form.matchType.value = rule?.matchType || 'contains';
+  form.keyword.value = rule?.keyword || '';
+  form.reply.value = rule?.reply || '';
+  form.cooldownMin.value = rule?.cooldownMin ?? 15;
+  form.skipGroups.checked = rule ? rule.skipGroups !== false : true;
+  $('#arModalTitle').textContent = rule ? 'Edit Custom Auto-Reply' : 'Add Custom Auto-Reply';
+  syncArKeywordVisibility();
+  $('#autoReplyModal').classList.remove('hidden');
+}
+
+$('#addAutoReplyBtn').addEventListener('click', () => openAutoReplyModal());
+$('#arMatchTypeSelect').addEventListener('change', syncArKeywordVisibility);
+
+$('#autoReplyMasterToggle').addEventListener('change', async (e) => {
+  try {
+    state.settings = await api('/api/settings', {
+      method: 'PATCH',
+      body: JSON.stringify({ autoReplyEnabled: e.target.checked }),
+    });
+    $('#autoReplyMasterLabel').textContent = e.target.checked ? 'ON' : 'OFF';
+    toast(e.target.checked ? 'Auto-replies turned ON' : 'Auto-replies paused');
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+$('#saveArSettingsBtn').addEventListener('click', async () => {
+  try {
+    state.settings = await api('/api/settings', {
+      method: 'PATCH',
+      body: JSON.stringify({ autoReplyDelayMs: Number($('#arDelayInput').value || 0) }),
+    });
+    toast('Typing delay saved');
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+$('#autoReplyForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    await api('/api/auto-replies', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: fd.get('id') || undefined,
+        name: fd.get('name'),
+        matchType: fd.get('matchType'),
+        keyword: fd.get('keyword'),
+        reply: fd.get('reply'),
+        cooldownMin: Number(fd.get('cooldownMin') || 0),
+        skipGroups: e.target.skipGroups.checked,
+      }),
+    });
+    $('#autoReplyModal').classList.add('hidden');
+    await refreshAutoReplies();
+    toast('Custom auto-reply saved');
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+async function runArTest(simulate = false) {
+  const text = $('#arTestInput').value.trim();
+  if (!text) return toast('Enter a test message first', true);
+  const firstChatId = state.allConversations[0]?.id || null;
+  try {
+    const res = await api('/api/auto-replies/test', {
+      method: 'POST',
+      body: JSON.stringify({ text, simulate, chatId: firstChatId }),
+    });
+    const box = $('#arTestResult');
+    box.classList.remove('hidden');
+    if (!res.matched) {
+      box.innerHTML = '<div class="preview-label">No rule matched</div><div style="font-size:12.5px;color:var(--muted)">No enabled auto-reply matched this message (or Auto-Replies is turned OFF).</div>';
+    } else {
+      box.innerHTML = `<div class="preview-label">Matched: ${esc(res.matched.name)} (${esc(MATCH_LABELS[res.matched.matchType] || res.matched.matchType)})</div><div class="preview-text">${esc(res.replyText)}</div>`;
+      if (res.simulated) {
+        await refreshAutoReplies();
+        await refreshConversations();
+        toast(`Auto-reply simulated in ${state.allConversations[0]?.name || 'chat'}`);
+      }
+    }
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+$('#arTestBtn').addEventListener('click', () => runArTest(false));
+$('#arSimulateBtn').addEventListener('click', () => runArTest(true));
+
+// Real-Time Socket.IO Hooks
+socket.on('wa:status', (status) => {
+  state.waStatus = status;
+  renderWaStatus();
+});
+
+socket.on('wa:message', (payload) => {
+  if (payload.mode !== state.mode) return;
+  if (state.activeChat && payload.chat?.id === state.activeChat.id) {
+    if (!state.activeChat.messages.some((m) => m.id === payload.message.id)) {
+      state.activeChat.messages.push(payload.message);
+      renderThread();
+    }
+  }
+  refreshConversations();
+  if (state.view === 'dashboard') refreshAnalytics();
+});
+
+socket.on('crm:auto_replies_updated', ({ items }) => {
+  if (Array.isArray(items)) {
+    state.autoReplies = items;
+    if (state.view === 'autoreplies') renderAutoReplies();
+  }
+});
+
+socket.on('crm:auto_reply', ({ rule, replyText }) => {
+  if (rule) {
+    toast(`Auto-replied (${rule.name}): ${String(replyText || '').slice(0, 40)}…`);
+    refreshAutoReplies();
+  }
+});
+
+socket.on('crm:refresh', () => {
+  refreshConversations();
+  if (state.view === 'dashboard') refreshAnalytics();
+});
+
+socket.on('crm:mode', ({ mode }) => {
+  if (mode !== state.mode) {
+    state.mode = mode;
+    renderModeUi();
+    refreshConversations();
+    refreshAnalytics();
+  }
+});
+
+// Auth & Developer Login Windows
+$('#tabUserLogin').addEventListener('click', () => switchAuthTab('user'));
+$('#tabDevLogin').addEventListener('click', () => switchAuthTab('dev'));
+
+$('#userLoginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = $('#userLoginError');
+  errEl.classList.add('hidden');
+  try {
+    const res = await api('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: $('#loginUsername').value.trim(),
+        password: $('#loginPassword').value,
+      }),
+    });
+    setToken(res.token);
+    $('#loginPassword').value = '';
+    await bootstrap();
+    switchView('dashboard');
+    toast(`Welcome back, ${res.user.displayName}`);
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.remove('hidden');
+  }
+});
+
+$('#devLoginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = $('#devLoginError');
+  errEl.classList.add('hidden');
+  try {
+    const res = await api('/api/auth/dev-login', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: $('#devUsername').value.trim(),
+        password: $('#devPassword').value,
+      }),
+    });
+    setToken(res.token);
+    $('#devPassword').value = '';
+    await bootstrap();
+    switchView('dev');
+    toast(`Developer signed in as @${res.user.username}`);
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.remove('hidden');
+  }
+});
+
+$('#logoutBtn').addEventListener('click', async () => {
+  try {
+    await api('/api/auth/logout', { method: 'POST' });
+  } catch {
+    // ignore logout errors
+  }
+  setToken('');
+  state.user = null;
+  state.impersonatedBy = null;
+  showAuthOverlay('user');
+  toast('Signed out');
+});
+
+$('#returnDevBtn').addEventListener('click', async () => {
+  try {
+    const res = await api('/api/auth/return-dev', { method: 'POST' });
+    setToken(res.token);
+    await bootstrap();
+    switchView('dev');
+    toast('Returned to Developer account');
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+// Developer Console
+async function refreshDevConsole() {
+  if (state.user?.role !== 'dev') return;
+  try {
+    const res = await api('/api/dev/users');
+    state.devUsers = res.items || [];
+    state.devActiveSessions = res.activeSessions || 0;
+    state.devAudit = res.auditLog || [];
+    renderDevConsole();
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+function renderDevConsole() {
+  const users = state.devUsers;
+  const activeCount = users.filter((u) => u.active).length;
+  const devCount = users.filter((u) => u.role === 'dev').length;
+  const normalCount = users.filter((u) => u.role !== 'dev').length;
+
+  $('#devKpiGrid').innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-label">Total Accounts</div>
+      <div class="kpi-value">${users.length}</div>
+      <div class="kpi-meta">${activeCount} active</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Normal Accounts</div>
+      <div class="kpi-value">${normalCount}</div>
+      <div class="kpi-meta">Managed by devs</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Developers</div>
+      <div class="kpi-value">${devCount}</div>
+      <div class="kpi-meta">Full console access</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Active Sessions</div>
+      <div class="kpi-value">${state.devActiveSessions}</div>
+      <div class="kpi-meta">Live signed-in tokens</div>
+    </div>
+  `;
+
+  const permLabels = [
+    ['canManageAutoReplies', 'Auto-Replies'],
+    ['canBroadcast', 'Share/Broadcast'],
+    ['canExport', 'Exports'],
+    ['canConnectWA', 'WA QR'],
+  ];
+
+  $('#devUsersList').innerHTML = users.map((u) => {
+    const isSelf = u.id === state.user?.id;
+    const isDev = u.role === 'dev';
+    const permsHtml = permLabels.map(([k, lbl]) => {
+      const on = isDev || u.permissions?.[k] !== false;
+      return `<span class="perm-pill${on ? '' : ' off'}">${lbl}</span>`;
+    }).join('');
+    return `
+      <div class="ar-card${u.active ? '' : ' disabled'}">
+        <div class="ar-head">
+          <div class="ar-title-row">
+            <span class="ar-name">${esc(u.displayName)}</span>
+            <span class="role-badge${isDev ? ' dev' : ''}">${isDev ? 'DEV' : 'USER'}</span>
+            ${u.active ? '' : '<span class="role-badge suspended">SUSPENDED</span>'}
+            <span style="font-size:11.5px;color:var(--muted);font-family:var(--font-mono)">@${esc(u.username)}</span>
+          </div>
+          <label class="toggle-wrap" title="Activate / Suspend account">
+            <input type="checkbox" data-dev-active="${esc(u.id)}"${u.active ? ' checked' : ''}${isSelf ? ' disabled' : ''} />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        ${u.notes ? `<div style="font-size:12px;color:var(--muted)">${esc(u.notes)}</div>` : ''}
+        <div class="perm-pills">${permsHtml}</div>
+        <div class="ar-foot">
+          <span>Last login: ${u.lastLoginAt ? relTime(u.lastLoginAt) : 'never'}</span>
+          <div class="tpl-actions" style="flex-wrap:wrap">
+            ${!isSelf && u.active ? `<button class="btn btn-ghost btn-sm" data-dev-impersonate="${esc(u.id)}">Open as User</button>` : ''}
+            <button class="btn btn-ghost btn-sm" data-dev-edit="${esc(u.id)}">Edit / Reset PW</button>
+            ${!isSelf ? `<button class="btn btn-ghost btn-sm" style="color:var(--danger)" data-dev-del="${esc(u.id)}">Delete</button>` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  $('#devUsersList').querySelectorAll('[data-dev-active]').forEach((cb) => {
+    cb.addEventListener('change', async () => {
+      try {
+        await api(`/api/dev/users/${encodeURIComponent(cb.dataset.devActive)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ active: cb.checked }),
+        });
+        await refreshDevConsole();
+        toast(cb.checked ? 'Account activated' : 'Account suspended');
+      } catch (err) {
+        cb.checked = !cb.checked;
+        toast(err.message, true);
+      }
+    });
+  });
+
+  $('#devUsersList').querySelectorAll('[data-dev-edit]').forEach((btn) => {
+    btn.addEventListener('click', () => openAccountModal(users.find((u) => u.id === btn.dataset.devEdit)));
+  });
+
+  $('#devUsersList').querySelectorAll('[data-dev-impersonate]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        const res = await api(`/api/dev/users/${encodeURIComponent(btn.dataset.devImpersonate)}/impersonate`, { method: 'POST' });
+        setToken(res.token);
+        await bootstrap();
+        switchView('dashboard');
+        toast(`Opened workspace as @${res.user.username}`);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  });
+
+  $('#devUsersList').querySelectorAll('[data-dev-del]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const target = users.find((u) => u.id === btn.dataset.devDel);
+      if (!target || !confirm(`Delete account "@${target.username}"?`)) return;
+      try {
+        await api(`/api/dev/users/${encodeURIComponent(target.id)}`, { method: 'DELETE' });
+        await refreshDevConsole();
+        toast(`Deleted @${target.username}`);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  });
+
+  $('#devAuditList').innerHTML = state.devAudit.length
+    ? state.devAudit.map((entry) => `
+      <div class="cmp-card">
+        <div class="tpl-top">
+          <span class="tpl-name">@${esc(entry.actor)}</span>
+          <span class="tpl-cat">${esc(entry.action)} · ${relTime(entry.createdAt)}</span>
+        </div>
+        <div class="cmp-stats">${esc(entry.detail)}</div>
+      </div>
+    `).join('')
+    : '<span class="panel-sub">No activity recorded yet.</span>';
+}
+
+function syncAccountModalRole() {
+  const isDev = $('#accRoleSelect').value === 'dev';
+  $('#accPermsBox').classList.toggle('hidden', isDev);
+}
+
+function openAccountModal(user = null) {
+  const form = $('#accountForm');
+  form.reset();
+  form.id.value = user?.id || '';
+  form.username.value = user?.username || '';
+  form.username.disabled = Boolean(user);
+  form.role.value = user?.role || 'user';
+  form.displayName.value = user?.displayName || '';
+  form.notes.value = user?.notes || '';
+  form.password.value = '';
+  form.password.required = !user;
+  $('#accPasswordLabel').textContent = user ? 'New Password (leave blank to keep current)' : 'Password';
+  $('#accModalTitle').textContent = user ? `Edit @${user.username}` : 'Add New Account';
+
+  const perms = user?.permissions || {};
+  form.canManageAutoReplies.checked = perms.canManageAutoReplies !== false;
+  form.canBroadcast.checked = perms.canBroadcast !== false;
+  form.canExport.checked = perms.canExport !== false;
+  form.canConnectWA.checked = perms.canConnectWA !== false;
+
+  syncAccountModalRole();
+  $('#accountModal').classList.remove('hidden');
+}
+
+$('#addAccountBtn').addEventListener('click', () => openAccountModal());
+$('#accRoleSelect').addEventListener('change', syncAccountModalRole);
+
+$('#accountForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const id = form.id.value;
+  const payload = {
+    displayName: form.displayName.value.trim(),
+    role: form.role.value,
+    notes: form.notes.value.trim(),
+    permissions: {
+      canManageAutoReplies: form.canManageAutoReplies.checked,
+      canBroadcast: form.canBroadcast.checked,
+      canExport: form.canExport.checked,
+      canConnectWA: form.canConnectWA.checked,
+    },
+  };
+  if (form.password.value) payload.password = form.password.value;
+
+  try {
+    if (id) {
+      await api(`/api/dev/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) });
+      toast('Account updated');
+    } else {
+      payload.username = form.username.value.trim();
+      await api('/api/dev/users', { method: 'POST', body: JSON.stringify(payload) });
+      toast('Account created');
+    }
+    $('#accountModal').classList.add('hidden');
+    await refreshDevConsole();
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+bootstrap().catch((err) => {
+  console.error(err);
+  showAuthOverlay('user');
+});

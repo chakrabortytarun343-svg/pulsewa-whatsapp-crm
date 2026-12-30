@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="14dp">
+
+        <!-- Range Switcher + Export -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:layout_marginBottom="12dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRange7"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:minWidth="46dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="7d"
+                android:textSize="12sp"
+                android:layout_marginEnd="6dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRange14"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:minWidth="50dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="14d"
+                android:textSize="12sp"
+                android:layout_marginEnd="6dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRange30"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:minWidth="50dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="30d"
+                android:textSize="12sp" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnShareReport"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="Share CSV"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- KPI Row 1 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="10dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="5dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="13dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Messages" android:textColor="@color/muted" android:textSize="11.5sp" />
+                <TextView android:id="@+id/tvKpiMsgs" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="@color/ink" android:textSize="22sp" android:textStyle="bold" android:layout_marginTop="2dp" />
+                <TextView android:id="@+id/tvKpiMsgsMeta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 in · 0 out" android:textColor="@color/muted" android:textSize="11sp" android:layout_marginTop="2dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="5dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="13dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Avg Response" android:textColor="@color/muted" android:textSize="11.5sp" />
+                <TextView android:id="@+id/tvKpiResp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0m" android:textColor="@color/ink" android:textSize="22sp" android:textStyle="bold" android:layout_marginTop="2dp" />
+                <TextView android:id="@+id/tvKpiRespMeta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0% under 5m" android:textColor="@color/muted" android:textSize="11sp" android:layout_marginTop="2dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- KPI Row 2 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="12dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="5dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="13dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Conversations" android:textColor="@color/muted" android:textSize="11.5sp" />
+                <TextView android:id="@+id/tvKpiChats" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="@color/ink" android:textSize="22sp" android:textStyle="bold" android:layout_marginTop="2dp" />
+                <TextView android:id="@+id/tvKpiChatsMeta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 unread" android:textColor="@color/amber" android:textSize="11sp" android:layout_marginTop="2dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="5dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="13dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Open Pipeline" android:textColor="@color/muted" android:textSize="11.5sp" />
+                <TextView android:id="@+id/tvKpiPipe" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="₹0" android:textColor="@color/ink" android:textSize="19sp" android:textStyle="bold" android:layout_marginTop="2dp" />
+                <TextView android:id="@+id/tvKpiPipeMeta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Won ₹0" android:textColor="@color/accent" android:textSize="11sp" android:layout_marginTop="2dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Bar Chart Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Message Volume" android:textColor="@color/ink" android:textSize="14.5sp" android:textStyle="bold" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Green = Inbound · Blue = Outbound" android:textColor="@color/muted" android:textSize="11.5sp" android:layout_marginBottom="8dp" />
+            <com.pulsewa.crm.ui.BarChartView
+                android:id="@+id/barChart"
+                android:layout_width="match_parent"
+                android:layout_height="170dp" />
+        </LinearLayout>
+
+        <!-- Pipeline Breakdown Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Pipeline Stages" android:textColor="@color/ink" android:textSize="14.5sp" android:textStyle="bold" android:layout_marginBottom="10dp" />
+            <LinearLayout
+                android:id="@+id/pipelineRows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
+
+        <!-- Heatmap Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="64dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Peak Reply Hours" android:textColor="@color/ink" android:textSize="14.5sp" android:textStyle="bold" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Customer activity (Mon–Sun, 24h)" android:textColor="@color/muted" android:textSize="11.5sp" android:layout_marginBottom="8dp" />
+            <com.pulsewa.crm.ui.HeatmapView
+                android:id="@+id/heatmapView"
+                android:layout_width="match_parent"
+                android:layout_height="136dp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

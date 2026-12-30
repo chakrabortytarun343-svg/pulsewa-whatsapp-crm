@@ -1,0 +1,105 @@
+import crypto from 'node:crypto';
+
+export const DEFAULT_USER_PERMISSIONS = {
+  canManageAutoReplies: true,
+  canBroadcast: true,
+  canExport: true,
+  canConnectWA: true,
+};
+
+export const DEV_PERMISSIONS = {
+  canManageAutoReplies: true,
+  canBroadcast: true,
+  canExport: true,
+  canConnectWA: true,
+};
+
+export function hashPassword(password, existingSalt = null) {
+  const salt = existingSalt || crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return { salt, hash };
+}
+
+export function verifyPassword(password, salt, expectedHash) {
+  if (!password || !salt || !expectedHash) return false;
+  const derived = crypto.scryptSync(String(password), salt, 64);
+  const expected = Buffer.from(expectedHash, 'hex');
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}
+
+export function publicUser(u) {
+  if (!u) return null;
+  return {
+    id: u.id,
+    username: u.username,
+    displayName: u.displayName || u.username,
+    role: u.role === 'dev' ? 'dev' : 'user',
+    active: u.active !== false,
+    permissions: u.role === 'dev'
+      ? { ...DEV_PERMISSIONS }
+      : { ...DEFAULT_USER_PERMISSIONS, ...(u.permissions || {}) },
+    notes: u.notes || '',
+    createdAt: u.createdAt || null,
+    lastLoginAt: u.lastLoginAt || null,
+  };
+}
+
+// Lightweight in-memory session token store with 7-day TTL
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const sessions = new Map();
+
+export function createSession(userId, meta = {}) {
+  const token = crypto.randomBytes(32).toString('hex');
+  sessions.set(token, {
+    userId,
+    impersonatedBy: meta.impersonatedBy || null,
+    loginPortal: meta.loginPortal || 'user',
+    createdAt: Date.now(),
+    expiresAt: Date.now() + SESSION_TTL_MS,
+  });
+  return token;
+}
+
+export function getSession(token) {
+  if (!token) return null;
+  const entry = sessions.get(token);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    sessions.delete(token);
+    return null;
+  }
+  return entry;
+}
+
+export function revokeSession(token) {
+  if (token) sessions.delete(token);
+}
+
+export function revokeUserSessions(userId) {
+  for (const [token, entry] of sessions.entries()) {
+    if (entry.userId === userId) sessions.delete(token);
+  }
+}
+
+export function countActiveSessions(userId = null) {
+  const now = Date.now();
+  let count = 0;
+  for (const [token, entry] of sessions.entries()) {
+    if (now > entry.expiresAt) {
+      sessions.delete(token);
+      continue;
+    }
+    if (!userId || entry.userId === userId) count += 1;
+  }
+  return count;
+}
+
+export function extractBearerToken(req) {
+  const auth = String(req.headers.authorization || '');
+  if (auth.toLowerCase().startsWith('bearer ')) {
+    return auth.slice(7).trim();
+  }
+  if (req.query?.token) return String(req.query.token).trim();
+  return '';
+}

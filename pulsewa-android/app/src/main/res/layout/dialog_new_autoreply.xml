@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="18dp">
+
+    <EditText
+        android:id="@+id/etArName"
+        android:layout_width="match_parent"
+        android:layout_height="42dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_input"
+        android:hint="Rule name (e.g., Price Inquiry)"
+        android:inputType="textCapWords"
+        android:paddingHorizontal="10dp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Trigger condition"
+        android:textColor="@color/muted"
+        android:textSize="11.5sp" />
+
+    <Spinner
+        android:id="@+id/spArMatchType"
+        android:layout_width="match_parent"
+        android:layout_height="42dp"
+        android:layout_marginBottom="8dp" />
+
+    <EditText
+        android:id="@+id/etArKeyword"
+        android:layout_width="match_parent"
+        android:layout_height="42dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_input"
+        android:hint="Keywords (comma separated: hi, price, quote)"
+        android:inputType="text"
+        android:paddingHorizontal="10dp" />
+
+    <EditText
+        android:id="@+id/etArReply"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_input"
+        android:gravity="top"
+        android:hint="Auto-reply message ({{name}}, {{company}}, {{link}})"
+        android:inputType="textCapSentences|textMultiLine"
+        android:minLines="3"
+        android:padding="10dp" />
+
+    <EditText
+        android:id="@+id/etArCooldown"
+        android:layout_width="match_parent"
+        android:layout_height="42dp"
+        android:background="@drawable/bg_input"
+        android:hint="Cooldown minutes per contact (default 15)"
+        android:inputType="number"
+        android:paddingHorizontal="10dp"
+        android:text="15" />
+</LinearLayout>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="18dp">
+
+    <EditText android:id="@+id/etContactName" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Full name" android:inputType="textPersonName" android:paddingHorizontal="10dp" />
+    <EditText android:id="@+id/etContactPhone" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Phone (+91 98200 12345)" android:inputType="phone" android:paddingHorizontal="10dp" />
+    <EditText android:id="@+id/etContactCompany" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Company (optional)" android:inputType="text" android:paddingHorizontal="10dp" />
+    <EditText android:id="@+id/etContactValue" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Deal value (₹)" android:inputType="number" android:paddingHorizontal="10dp" />
+    <Spinner android:id="@+id/spContactStage" android:layout_width="match_parent" android:layout_height="42dp" />
+</LinearLayout>
