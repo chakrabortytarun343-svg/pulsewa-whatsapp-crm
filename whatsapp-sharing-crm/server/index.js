@@ -53,6 +53,26 @@ import {
 } from './auth.js';
 import { computeAnalytics } from './analytics.js';
 import { WhatsAppManager, normalizeJid } from './whatsapp.js';
+import {
+  initTuitionStore,
+  getTuitionSnapshot,
+  getInstitute,
+  updateInstitute,
+  findBatch,
+  saveBatch,
+  deleteBatch,
+  findStudent,
+  findReceipt,
+  getStudentsForBatch,
+  admitStudent,
+  recordFeePayment,
+  addMonthlyFeeDue,
+  deleteStudent,
+  createExam,
+  recordExamAlertSent,
+  deleteExam,
+} from './tuition.js';
+import { generateReceiptPdf, generateStudentsRosterPdf } from './pdf.js';
 
 const PORT = Number(process.env.PORT || 3030);
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
@@ -683,6 +703,248 @@ app.get('/api/export/conversations.json', requirePermission('canExport', 'Export
   res.send(JSON.stringify({ mode, exportedAt: new Date().toISOString(), chats: Object.values(dataset.chats) }, null, 2));
 });
 
+// ===== Tuition Teachers CRM Endpoints =====
+app.get('/api/tuition', requireAuth, (_req, res) => {
+  res.json(getTuitionSnapshot());
+});
+
+app.patch('/api/tuition/institute', requireAuth, async (req, res) => {
+  const updated = await updateInstitute(req.body || {});
+  res.json(updated);
+});
+
+app.post('/api/tuition/batches', requireAuth, async (req, res) => {
+  if (!String(req.body?.name || '').trim()) {
+    return res.status(400).json({ error: 'Batch name is required.' });
+  }
+  const saved = await saveBatch(req.body || {});
+  io.emit('crm:tuition_refresh', {});
+  res.status(201).json(saved);
+});
+
+app.delete('/api/tuition/batches/:id', requireAuth, async (req, res) => {
+  await deleteBatch(req.params.id);
+  io.emit('crm:tuition_refresh', {});
+  res.json({ ok: true });
+});
+
+app.post('/api/tuition/students/admit', requireAuth, async (req, res) => {
+  try {
+    const result = await admitStudent(req.body || {});
+    const inst = getInstitute();
+    const { student, receipt, batch } = result;
+    const jid = normalizeJid(student.parentPhone);
+    if (jid) {
+      await upsertConversation(
+        {
+          id: jid,
+          name: `${student.studentName} (${student.parentName || 'Parent'})`,
+          phone: student.parentPhone,
+          company: batch?.name || 'Tuition Student',
+          stage: student.feesDue > 0 ? 'followup' : 'won',
+          dealValue: student.monthlyFee,
+          tags: ['Tuition', student.feesDue > 0 ? 'Fees Due' : 'Admitted'],
+        },
+        getMode()
+      );
+    }
+
+    const receiptMsg = [
+      `Admission Confirmed - ${inst.name}`,
+      `Student: ${student.studentName} (${student.rollNo})`,
+      `Batch: ${student.batchName}`,
+      batch?.schedule ? `Schedule: ${batch.schedule}` : null,
+      `Receipt No: ${receipt.receiptNo}`,
+      `Total Fee: Rs. ${receipt.totalFee.toLocaleString('en-IN')}`,
+      `Paid: Rs. ${receipt.amountPaid.toLocaleString('en-IN')} (${receipt.paymentMode})`,
+      `Balance Due: Rs. ${receipt.balanceDue.toLocaleString('en-IN')}`,
+      batch?.groupLink ? `\nJoin your batch WhatsApp group:\n${batch.groupLink}` : null,
+      `\nWelcome to ${inst.name}!`,
+    ].filter(Boolean).join('\n');
+
+    const waLink = toWaLink(student.parentPhone, receiptMsg);
+    io.emit('crm:tuition_refresh', {});
+    io.emit('crm:refresh', { mode: getMode(), source: 'admission' });
+    res.status(201).json({
+      student,
+      receipt,
+      batch,
+      receiptMessage: receiptMsg,
+      waLink,
+      pdfUrl: `/api/tuition/receipts/${encodeURIComponent(receipt.id)}/pdf`,
+    });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/tuition/students/:id/pay', requireAuth, async (req, res) => {
+  try {
+    const result = await recordFeePayment(req.params.id, req.body || {});
+    const inst = getInstitute();
+    const { student, receipt } = result;
+    const msg = [
+      `Fee Receipt - ${inst.name}`,
+      `Receipt No: ${receipt.receiptNo}`,
+      `Student: ${student.studentName} (${student.rollNo})`,
+      `Batch: ${student.batchName}`,
+      `Amount Paid: Rs. ${receipt.amountPaid.toLocaleString('en-IN')} (${receipt.paymentMode})`,
+      `Remaining Balance: Rs. ${receipt.balanceDue.toLocaleString('en-IN')}`,
+      `Thank you!`,
+    ].join('\n');
+    io.emit('crm:tuition_refresh', {});
+    res.status(201).json({
+      student,
+      receipt,
+      waLink: toWaLink(student.parentPhone, msg),
+      pdfUrl: `/api/tuition/receipts/${encodeURIComponent(receipt.id)}/pdf`,
+      receiptMessage: msg,
+    });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/tuition/fees/add-cycle', requireAuth, async (req, res) => {
+  const count = await addMonthlyFeeDue(req.body?.batchId || 'all');
+  io.emit('crm:tuition_refresh', {});
+  res.json({ updated: count });
+});
+
+app.delete('/api/tuition/students/:id', requireAuth, async (req, res) => {
+  await deleteStudent(req.params.id);
+  io.emit('crm:tuition_refresh', {});
+  res.json({ ok: true });
+});
+
+app.get('/api/tuition/receipts/:id/pdf', requireAuth, async (req, res) => {
+  try {
+    const receipt = findReceipt(decodeURIComponent(req.params.id));
+    if (!receipt) return res.status(404).json({ error: 'Receipt not found.' });
+    const buf = await generateReceiptPdf(getInstitute(), receipt);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${receipt.receiptNo}.pdf"`);
+    res.send(buf);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/tuition/students/pdf', requireAuth, async (req, res) => {
+  try {
+    const batchId = req.query.batchId || 'all';
+    const students = getStudentsForBatch(batchId);
+    const batch = batchId !== 'all' ? findBatch(batchId) : null;
+    const label = batch ? batch.name : 'All Batches';
+    const buf = await generateStudentsRosterPdf(getInstitute(), students, label);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="students-roster-${batchId}.pdf"`);
+    res.send(buf);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/tuition/exams', requireAuth, async (req, res) => {
+  try {
+    const ex = await createExam(req.body || {});
+    io.emit('crm:tuition_refresh', {});
+    res.status(201).json(ex);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete('/api/tuition/exams/:id', requireAuth, async (req, res) => {
+  await deleteExam(req.params.id);
+  io.emit('crm:tuition_refresh', {});
+  res.json({ ok: true });
+});
+
+app.post('/api/tuition/alerts/send', requireAuth, async (req, res) => {
+  try {
+    const type = req.body?.type || 'fee_due'; // fee_due | exam | group_link
+    const method = req.body?.method === 'whatsapp_web' ? 'whatsapp_web' : 'wa_link';
+    const batchId = req.body?.batchId || 'all';
+    const studentId = req.body?.studentId || null;
+    const examId = req.body?.examId || null;
+    const inst = getInstitute();
+    const snap = getTuitionSnapshot();
+
+    let targets = [];
+    if (studentId) {
+      const s = findStudent(studentId);
+      if (s) targets = [s];
+    } else if (type === 'fee_due') {
+      targets = getStudentsForBatch(batchId).filter((s) => Number(s.feesDue || 0) > 0);
+    } else {
+      targets = getStudentsForBatch(batchId);
+    }
+
+    if (!targets.length) {
+      return res.status(400).json({ error: 'No matching students found for this alert.' });
+    }
+
+    if (method === 'whatsapp_web' && getMode() === 'live' && wa.getStatus().state !== 'connected') {
+      return res.status(400).json({ error: 'Connect WhatsApp Web first, or use wa.me links.' });
+    }
+
+    const exam = examId ? snap.exams.find((e) => e.id === examId) : null;
+    const results = [];
+
+    for (let i = 0; i < targets.length; i++) {
+      const s = targets[i];
+      const batch = findBatch(s.batchId);
+      let msg = '';
+      if (type === 'fee_due') {
+        msg = `Fee Reminder - ${inst.name}\n\nDear ${s.parentName || 'Parent'},\nTuition fee of Rs. ${Number(s.feesDue || 0).toLocaleString('en-IN')} is due for ${s.studentName} (${s.batchName}).\nDue Date: ${s.dueDate || 'Soon'}\n${inst.upiId ? `UPI ID: ${inst.upiId}\n` : ''}Kindly share the payment screenshot once paid.\nThank you, ${inst.teacherName || inst.name}`;
+      } else if (type === 'exam' && exam) {
+        msg = `Exam Alert - ${inst.name}\n\nDear ${s.parentName || 'Parent'} / ${s.studentName},\nUpcoming Test: *${exam.title}*\nSubject: ${exam.subject || s.batchName}\nDate: ${exam.date}\nTime: ${exam.time}\n${exam.room ? `Room: ${exam.room}\n` : ''}Max Marks: ${exam.maxMarks}\nSyllabus: ${exam.syllabus || 'As taught in class'}\n\nPlease arrive 10 minutes early.\n- ${inst.teacherName || inst.name}`;
+      } else {
+        const gLink = batch?.groupLink || req.body?.customLink || '';
+        msg = `WhatsApp Batch Group Invite - ${inst.name}\n\nDear ${s.parentName || 'Parent'} / ${s.studentName},\nPlease join the official *${s.batchName}* WhatsApp group for class timings, notes & updates:\n${gLink}\n\nSchedule: ${batch?.schedule || 'As notified'}\n- ${inst.teacherName || inst.name}`;
+      }
+
+      const waLink = toWaLink(s.parentPhone, msg);
+      let sentOk = true;
+      let errMsg = '';
+      if (method === 'whatsapp_web' && getMode() === 'live') {
+        try {
+          if (i > 0) await new Promise((r) => setTimeout(r, 1500));
+          await wa.sendText(s.parentPhone, msg);
+          await appendMessage(
+            normalizeJid(s.parentPhone),
+            {
+              id: `tui_${Date.now()}_${i}`,
+              chatId: normalizeJid(s.parentPhone),
+              direction: 'out',
+              fromMe: true,
+              text: msg,
+              timestamp: new Date().toISOString(),
+              status: 'sent',
+              source: `tuition_${type}`,
+            },
+            'live'
+          );
+        } catch (err) {
+          sentOk = false;
+          errMsg = err.message;
+        }
+      }
+      results.push({ studentId: s.id, studentName: s.studentName, parentPhone: s.parentPhone, batchName: s.batchName, ok: sentOk, error: errMsg, waLink, message: msg });
+    }
+
+    if (type === 'exam' && exam) {
+      await recordExamAlertSent(exam.id, results.filter((r) => r.ok).length);
+      io.emit('crm:tuition_refresh', {});
+    }
+
+    res.json({ type, method, count: results.length, results });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.use((_req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
 });
@@ -693,6 +955,7 @@ io.on('connection', (socket) => {
 
 async function start() {
   await initStore();
+  await initTuitionStore();
   await wa.initCheck();
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`PulseWA Sharing CRM running at http://localhost:${PORT}`);

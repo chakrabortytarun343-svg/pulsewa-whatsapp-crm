@@ -1,20 +1,24 @@
-# PulseWA — WhatsApp Web Sharing CRM
+# PulseWA — WhatsApp Tuition & Sharing CRM (v1.1.0)
 
-A complete **WhatsApp Web Sharing CRM** with both a **Node.js + Baileys Web App** and a **Native Material Design 3 Android App**.
+Built for **Tuition Teachers & Coaching Classes** — complete **Node.js + Baileys Web App** and **Native Material Design 3 Android App** with **real PDF receipts & student rosters**.
 
-## Download Android APK
-Download the signed release APK directly to your phone:
-- **[PulseWA-CRM-release.apk](https://github.com/chakrabortytarun343-svg/pulsewa-whatsapp-crm/raw/main/downloads/PulseWA-CRM-release.apk)** (`4.5 MB`, Android 7.0+ / target SDK 35)
+## Direct Android APK Download (v1.1.0)
+- **[Download PulseWA-CRM-release.apk](https://github.com/chakrabortytarun343-svg/pulsewa-whatsapp-crm/raw/main/downloads/PulseWA-CRM-release.apk)** (Android 7.0+ / target SDK 35, signed release)
 
-## Features
-- **Account Login & Developer Login Windows**: Separate normal user login (`agent` / `user123`) and developer portal (`dev` / `dev123`). Developers can create, edit, reset passwords, suspend/activate, toggle permissions, impersonate, and delete normal accounts.
-- **Custom Auto-Replies (`+ Add Reply` / `+ Add`)**: Trigger automatic replies on incoming WhatsApp Web messages (*Exact → Starts with → Contains → Any message*), with comma-separated keywords, cooldowns, group skipping, typing delay, and live testing.
-- **Quick Analytics Dashboard**: KPI deltas, daily inbound vs outbound bar chart, 7×24 peak reply-hour heatmap, pipeline breakdown, response speed distribution, and CSV/JSON exports.
-- **3-Pane Conversation Inbox**: Filterable chat list, WhatsApp-style thread, template picker, tags, pipeline stage, deal value, internal notes, and direct `wa.me` links.
-- **Share & Templates Hub**: Personalized `{{name}}`, `{{company}}`, `{{agent}}`, `{{link}}` merge tags with safe `wa.me` click-to-chat links or throttled WhatsApp Web sends.
-- **Direct WhatsApp Web QR Login**: Built on `@whiskeysockets/baileys` multi-device protocol (no headless Chromium required).
+## Tuition Teacher Features
+- **New Student Admission** — student & parent details, batch assignment, admission + monthly fee, payment mode, auto roll number & receipt number.
+- **Admission & Fee Success Receipt PDFs** — official branded A4 PDF receipts (`pdfkit` on web, native `PdfDocument` on Android) ready to print or share on WhatsApp.
+- **Fees Due Tracker & WhatsApp Alerts** — overdue/partial/paid tracking, record payments (auto-generates receipt), add monthly fee cycle, and send one-tap or batch fee reminders.
+- **Exam Alerts** — schedule tests with date, time, marks & syllabus, and alert the exact batch on WhatsApp.
+- **Existing Students Roster PDF** — filter by batch or all students and export a clean formatted PDF directory.
+- **Specific Batch WhatsApp Group Links** — store each class invite link (`https://chat.whatsapp.com/...`) and send the right link on admission or to an entire batch.
 
-## Quick Start (Web CRM Server)
+## CRM, Automation & Auth Features
+- **Account Login & Developer Login Windows** (`agent / user123` and `dev / dev123` — change passwords inside **Dev Console**).
+- **Custom Auto-Replies (`+ Add Reply` / `+ Add`)** — automatic keyword responses on incoming WhatsApp Web messages with cooldowns & group skipping.
+- **Quick Analytics Dashboard, 3-Pane Inbox, Pipeline Board, Share Templates & Direct WhatsApp Web QR Login**.
+
+## Quick Start (Web Server)
 Requires **Node.js 20+**.
 ```bash
 cd whatsapp-sharing-crm
@@ -22,15 +26,3 @@ npm install
 npm start
 ```
 Open `http://localhost:3030` on your computer.
-*(Change default login passwords inside **Dev Console** before exposing on any shared network.)*
-
-## Build Android APK
-Open `pulsewa-android/` in Android Studio or run:
-```bash
-cd pulsewa-android
-gradle assembleDebug
-```
-For signed release builds, pass `PULSEWA_KEYSTORE`, `PULSEWA_STORE_PASS`, `PULSEWA_KEY_ALIAS`, and `PULSEWA_KEY_PASS` via Gradle properties or environment variables.
-
-## Notes
-- `@whiskeysockets/baileys` uses the unofficial WhatsApp Web multi-device protocol. Keep sends throttled or prefer `wa.me` share links to avoid account limits. Never commit or share `data/auth/` or your signing keystore.

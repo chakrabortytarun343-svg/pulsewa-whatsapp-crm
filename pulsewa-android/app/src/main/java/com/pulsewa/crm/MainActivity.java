@@ -48,6 +48,7 @@ public class MainActivity extends AppCompatActivity {
         BottomNavigationView bottomNav = findViewById(R.id.bottomNav);
 
         btnOpenDev.setOnClickListener(v -> startActivity(new Intent(this, DevConsoleActivity.class)));
+        findViewById(R.id.btnOpenTuition).setOnClickListener(v -> startActivity(new Intent(this, TuitionActivity.class)));
         findViewById(R.id.btnSignOut).setOnClickListener(v -> {
             PulseWaApp.auth().logout();
             startActivity(new Intent(this, LoginActivity.class));

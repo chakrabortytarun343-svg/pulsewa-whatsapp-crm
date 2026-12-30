@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical">
+
+    <!-- Header -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="@color/surface"
+        android:elevation="1dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="10dp">
+
+        <ImageButton
+            android:id="@+id/btnTuitionBack"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Back"
+            android:src="@android:drawable/ic_media_previous"
+            android:tint="@color/ink" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingHorizontal="6dp">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Tuition Hub"
+                android:textColor="@color/ink"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/tvTuitionSummary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Loading…"
+                android:textColor="@color/muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAdmitStudent"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="12dp"
+            android:text="+ Admit"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Quick Action Strip -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/surface"
+        android:paddingHorizontal="10dp"
+        android:paddingBottom="8dp"
+        android:scrollbars="none">
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnExportStudentsPdf"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="6dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="Students PDF"
+                android:textSize="11.5sp" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAddExam"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="6dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="+ Exam"
+                android:textSize="11.5sp" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAddBatch"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="+ Batch Link"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <!-- Sub-tabs -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="8dp"
+        android:scrollbars="none">
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <Button android:id="@+id/btnTtabStudents" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="5dp" android:minWidth="0dp" android:paddingHorizontal="12dp" android:text="Students" android:textSize="12sp" android:textStyle="bold" />
+            <Button android:id="@+id/btnTtabFees" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="5dp" android:minWidth="0dp" android:paddingHorizontal="12dp" android:text="Fees Due" android:textSize="12sp" android:textStyle="bold" />
+            <Button android:id="@+id/btnTtabExams" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="5dp" android:minWidth="0dp" android:paddingHorizontal="12dp" android:text="Exams" android:textSize="12sp" android:textStyle="bold" />
+            <Button android:id="@+id/btnTtabBatches" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="5dp" android:minWidth="0dp" android:paddingHorizontal="12dp" android:text="Group Links" android:textSize="12sp" android:textStyle="bold" />
+            <Button android:id="@+id/btnTtabReceipts" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="34dp" android:minWidth="0dp" android:paddingHorizontal="12dp" android:text="Receipts" android:textSize="12sp" android:textStyle="bold" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:paddingHorizontal="12dp">
+        <LinearLayout
+            android:id="@+id/tuitionListContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="24dp" />
+    </ScrollView>
+</LinearLayout>

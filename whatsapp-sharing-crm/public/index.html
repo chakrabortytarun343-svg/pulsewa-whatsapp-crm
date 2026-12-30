@@ -578,6 +578,124 @@
             </div>
           </div>
         </section>
+        <!-- View: Tuition Hub -->
+        <section class="view" id="view-tuition">
+          <div class="kpi-grid" id="tuitionKpiGrid"></div>
+
+          <div class="section-toolbar" style="flex-wrap:wrap;gap:10px">
+            <div class="segmented" id="tuitionSubTabs">
+              <button data-ttab="students" class="active">Students</button>
+              <button data-ttab="fees">Fees Due</button>
+              <button data-ttab="exams">Exam Alerts</button>
+              <button data-ttab="batches">Batch Links</button>
+              <button data-ttab="receipts">Receipts</button>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <select id="tuitionBatchFilter" style="width:auto;min-width:160px;font-size:12.5px">
+                <option value="all">All Batches</option>
+              </select>
+              <button class="btn btn-ghost btn-sm" id="downloadRosterPdfBtn">Students PDF</button>
+              <button class="btn btn-primary btn-sm" id="openAdmitModalBtn">+ Admit Student</button>
+            </div>
+          </div>
+
+          <div id="tuitionAlertsOut" class="panel hidden" style="margin-bottom:14px"></div>
+
+          <!-- Sub-tab: Students -->
+          <div id="ttab-students" class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Existing Students Directory</h2>
+                <p class="panel-sub">Admit students, generate PDF receipts, send fee reminders &amp; specific batch group links</p>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="addFeeCycleBtn">+ Add Monthly Fee Due</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Roll / Student</th>
+                    <th>Parent &amp; WhatsApp</th>
+                    <th>Batch</th>
+                    <th class="num">Fee / Mo</th>
+                    <th class="num">Due</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="tuitionStudentsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Sub-tab: Fees Due -->
+          <div id="ttab-fees" class="panel hidden">
+            <div class="panel-head">
+              <div>
+                <h2>Pending Fees Due</h2>
+                <p class="panel-sub">Record payments (auto-generates receipt PDF) or send WhatsApp reminders</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn btn-ghost btn-sm" id="addFeeCycleBtn2">+ Monthly Cycle</button>
+                <button class="btn btn-primary btn-sm" id="sendAllFeeAlertsBtn">Send Fee Alerts (Batch)</button>
+              </div>
+            </div>
+            <div id="tuitionFeesList" class="ar-list"></div>
+          </div>
+
+          <!-- Sub-tab: Exam Alerts -->
+          <div id="ttab-exams" class="panel hidden">
+            <div class="panel-head">
+              <div>
+                <h2>Exam Schedule &amp; WhatsApp Alerts</h2>
+                <p class="panel-sub">Create tests and alert the exact batch on WhatsApp</p>
+              </div>
+              <button class="btn btn-primary btn-sm" id="openExamModalBtn">+ Add Exam</button>
+            </div>
+            <div id="tuitionExamsList" class="ar-list"></div>
+          </div>
+
+          <!-- Sub-tab: Batch Links -->
+          <div id="ttab-batches" class="panel hidden">
+            <div class="panel-head">
+              <div>
+                <h2>Batches &amp; Specific WhatsApp Group Links</h2>
+                <p class="panel-sub">Store each class invite link and send the right link to students</p>
+              </div>
+              <button class="btn btn-primary btn-sm" id="openBatchModalBtn">+ Add Batch</button>
+            </div>
+            <div id="tuitionBatchesList" class="ar-list"></div>
+          </div>
+
+          <!-- Sub-tab: Receipts & Institute -->
+          <div id="ttab-receipts" class="hidden share-grid">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Admission &amp; Fee Receipts</h2>
+                  <p class="panel-sub">Official PDF receipts ready to print or share on WhatsApp</p>
+                </div>
+              </div>
+              <div id="tuitionReceiptsList" class="ar-list"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Institute Profile (for PDFs)</h2>
+                  <p class="panel-sub">Shown on receipts, roster PDFs &amp; fee reminders</p>
+                </div>
+              </div>
+              <form id="instituteForm" class="form-stack">
+                <label class="field"><span>Tuition / Institute Name</span><input type="text" name="name" required /></label>
+                <label class="field"><span>Teacher Name</span><input type="text" name="teacherName" /></label>
+                <label class="field"><span>Contact Phone</span><input type="text" name="phone" /></label>
+                <label class="field"><span>Address</span><input type="text" name="address" /></label>
+                <label class="field"><span>UPI ID (shown on Fee Alerts &amp; Receipts)</span><input type="text" name="upiId" placeholder="name@upi" /></label>
+                <button type="submit" class="btn btn-primary btn-sm">Save Institute Info</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
         <!-- View: Developer Console -->
         <section class="view" id="view-dev">
           <div class="kpi-grid" id="devKpiGrid"></div>
@@ -839,6 +957,141 @@
           <button type="submit" class="btn btn-primary">Save Auto-Reply</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal: Admit New Student -->
+  <div class="modal-backdrop hidden" id="admitModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>New Student Admission</h3>
+        <button class="icon-btn" data-close="admitModal">&times;</button>
+      </div>
+      <form id="admitForm" class="form-stack">
+        <div class="form-row-2">
+          <label class="field"><span>Student Name</span><input type="text" name="studentName" required placeholder="Aarav Sharma" /></label>
+          <label class="field"><span>Parent / Guardian</span><input type="text" name="parentName" placeholder="Rajesh Sharma" /></label>
+        </div>
+        <div class="form-row-2">
+          <label class="field"><span>Parent WhatsApp Phone</span><input type="tel" name="parentPhone" required placeholder="+91 98200 12345" /></label>
+          <label class="field"><span>Student Phone (optional)</span><input type="tel" name="studentPhone" placeholder="+91 …" /></label>
+        </div>
+        <div class="form-row-2">
+          <label class="field"><span>Class / Batch</span><select name="batchId" id="admitBatchSelect"></select></label>
+          <label class="field"><span>Payment Mode</span>
+            <select name="paymentMode">
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="field"><span>Admission Fee (₹)</span><input type="number" name="admissionFee" id="admitAdmFee" min="0" value="500" /></label>
+          <label class="field"><span>Monthly Fee (₹)</span><input type="number" name="monthlyFee" id="admitMonthlyFee" min="0" value="2000" /></label>
+        </div>
+        <label class="field"><span>Amount Paid Now (₹)</span><input type="number" name="amountPaid" id="admitPaidNow" min="0" value="2500" /></label>
+        <label class="field"><span>Notes (optional)</span><input type="text" name="notes" placeholder="e.g., Joined for CBSE Board batch" /></label>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close="admitModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Admit &amp; Generate Receipt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Record Fee Payment -->
+  <div class="modal-backdrop hidden" id="payFeeModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="payFeeTitle">Record Fee Payment</h3>
+        <button class="icon-btn" data-close="payFeeModal">&times;</button>
+      </div>
+      <form id="payFeeForm" class="form-stack">
+        <input type="hidden" name="studentId" />
+        <div class="form-row-2">
+          <label class="field"><span>Amount Received (₹)</span><input type="number" name="amountPaid" id="payFeeAmount" min="1" required /></label>
+          <label class="field"><span>Payment Mode</span>
+            <select name="paymentMode">
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+            </select>
+          </label>
+        </div>
+        <label class="field"><span>Notes</span><input type="text" name="notes" placeholder="December tuition fee received" /></label>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close="payFeeModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save &amp; Generate Receipt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add Exam -->
+  <div class="modal-backdrop hidden" id="examModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Add Exam / Test Alert</h3>
+        <button class="icon-btn" data-close="examModal">&times;</button>
+      </div>
+      <form id="examForm" class="form-stack">
+        <label class="field"><span>Exam / Test Title</span><input type="text" name="title" required placeholder="Unit Test 2 — Algebra" /></label>
+        <div class="form-row-2">
+          <label class="field"><span>Batch</span><select name="batchId" id="examBatchSelect"></select></label>
+          <label class="field"><span>Subject</span><input type="text" name="subject" placeholder="Mathematics" /></label>
+        </div>
+        <div class="form-row-2">
+          <label class="field"><span>Exam Date</span><input type="date" name="date" required /></label>
+          <label class="field"><span>Time</span><input type="text" name="time" value="5:00 PM – 6:30 PM" /></label>
+        </div>
+        <div class="form-row-2">
+          <label class="field"><span>Room / Hall</span><input type="text" name="room" placeholder="Hall A" /></label>
+          <label class="field"><span>Max Marks</span><input type="number" name="maxMarks" value="40" min="1" /></label>
+        </div>
+        <label class="field"><span>Syllabus</span><input type="text" name="syllabus" placeholder="Chapters 4 &amp; 5" /></label>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close="examModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Exam</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add/Edit Batch & Group Link -->
+  <div class="modal-backdrop hidden" id="batchModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="batchModalTitle">Add Batch &amp; Group Link</h3>
+        <button class="icon-btn" data-close="batchModal">&times;</button>
+      </div>
+      <form id="batchForm" class="form-stack">
+        <input type="hidden" name="id" />
+        <div class="form-row-2">
+          <label class="field"><span>Batch / Class Name</span><input type="text" name="name" required placeholder="Class 10 Maths" /></label>
+          <label class="field"><span>Monthly Fee (₹)</span><input type="number" name="monthlyFee" min="0" value="2000" /></label>
+        </div>
+        <div class="form-row-2">
+          <label class="field"><span>Subject</span><input type="text" name="subject" placeholder="Mathematics (CBSE)" /></label>
+          <label class="field"><span>Schedule</span><input type="text" name="schedule" placeholder="Mon/Wed/Fri · 5 PM" /></label>
+        </div>
+        <label class="field"><span>Specific WhatsApp Group Link</span><input type="url" name="groupLink" placeholder="https://chat.whatsapp.com/..." /></label>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close="batchModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Batch</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Admission / Fee Receipt Success -->
+  <div class="modal-backdrop hidden" id="receiptSuccessModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="rcpSuccessTitle">Admission Successful!</h3>
+        <button class="icon-btn" data-close="receiptSuccessModal">&times;</button>
+      </div>
+      <div id="rcpSuccessBody" class="form-stack"></div>
     </div>
   </div>
 

@@ -148,6 +148,7 @@ function renderTemplateText(body, contact) {
 // Navigation
 const VIEW_TITLES = {
   dashboard: 'Dashboard',
+  tuition: 'Tuition Hub',
   inbox: 'Conversations Inbox',
   pipeline: 'Contacts & Pipeline',
   sharing: 'Share & Templates',
@@ -170,6 +171,7 @@ function switchView(view) {
   $('#sidebar').classList.remove('open');
 
   if (view === 'dashboard') refreshAnalytics();
+  if (view === 'tuition') refreshTuition();
   if (view === 'inbox') refreshConversations();
   if (view === 'pipeline') renderPipeline();
   if (view === 'sharing') renderSharing();
@@ -1740,6 +1742,461 @@ $('#accountForm').addEventListener('submit', async (e) => {
   } catch (err) {
     toast(err.message, true);
   }
+});
+
+// ===== Tuition Hub Controller =====
+let tuitionData = null;
+let tuitionTab = 'students';
+let tuitionBatchFilter = 'all';
+
+function pdfHref(url) {
+  return `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(state.token)}`;
+}
+
+async function refreshTuition() {
+  try {
+    tuitionData = await api('/api/tuition');
+    renderTuition();
+  } catch (err) {
+    toast(`Tuition load failed: ${err.message}`, true);
+  }
+}
+
+function renderTuition() {
+  if (!tuitionData) return;
+  const { institute, batches, students, receipts, exams, summary } = tuitionData;
+
+  $('#tuitionKpiGrid').innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-label">Existing Students</div>
+      <div class="kpi-value">${summary.totalStudents}</div>
+      <div class="kpi-meta">${summary.paidCount} paid · ${batches.length} batches</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Fees Due</div>
+      <div class="kpi-value" style="color:${summary.totalDue > 0 ? 'var(--danger)' : 'var(--accent)'}">${formatINR(summary.totalDue)}</div>
+      <div class="kpi-meta">${summary.dueCount} students pending</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Monthly Fee Total</div>
+      <div class="kpi-value">${formatINR(summary.monthlyExpected)}</div>
+      <div class="kpi-meta">${summary.totalReceipts} receipts generated</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Upcoming Exams</div>
+      <div class="kpi-value">${summary.totalExams}</div>
+      <div class="kpi-meta">Ready for batch alerts</div>
+    </div>
+  `;
+
+  // Populate batch selects
+  const batchOpts = batches.map((b) => `<option value="${esc(b.id)}">${esc(b.name)} (${formatINR(b.monthlyFee)})</option>`).join('');
+  $('#tuitionBatchFilter').innerHTML = `<option value="all">All Batches</option>${batches.map((b) => `<option value="${esc(b.id)}"${b.id === tuitionBatchFilter ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}`;
+  $('#admitBatchSelect').innerHTML = batchOpts;
+  $('#examBatchSelect').innerHTML = `<option value="all">All Batches</option>${batches.map((b) => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}`;
+
+  // Sub-tab visibility
+  ['students', 'fees', 'exams', 'batches', 'receipts'].forEach((t) => {
+    const el = $(`#ttab-${t}`);
+    if (el) el.classList.toggle('hidden', t !== tuitionTab);
+  });
+
+  const filteredStudents = tuitionBatchFilter === 'all' ? students : students.filter((s) => s.batchId === tuitionBatchFilter);
+
+  // Students Table
+  $('#tuitionStudentsBody').innerHTML = filteredStudents.length ? filteredStudents.map((s) => {
+    const due = Number(s.feesDue || 0);
+    return `
+      <tr>
+        <td><strong>${esc(s.studentName)}</strong><div style="font-size:11px;color:var(--muted);font-family:var(--font-mono)">${esc(s.rollNo)}</div></td>
+        <td>${esc(s.parentName || 'Parent')}<div style="font-size:11px;color:var(--muted);font-family:var(--font-mono)">${esc(s.parentPhone)}</div></td>
+        <td><span class="mini-tag">${esc(s.batchName)}</span></td>
+        <td class="num">${formatINR(s.monthlyFee)}</td>
+        <td class="num" style="color:${due > 0 ? 'var(--danger)' : '#15803d'};font-weight:700">${due > 0 ? formatINR(due) : 'PAID'}</td>
+        <td>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            ${due > 0 ? `<button class="btn btn-primary btn-sm" data-pay-stu="${esc(s.id)}">Pay</button>` : ''}
+            ${due > 0 ? `<button class="btn btn-ghost btn-sm" data-fee-alert="${esc(s.id)}">Fee WA</button>` : ''}
+            <button class="btn btn-ghost btn-sm" data-group-alert="${esc(s.id)}">Group Link</button>
+            <button class="btn btn-ghost btn-sm" style="color:var(--danger)" data-del-stu="${esc(s.id)}">&times;</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('') : '<tr><td colspan="6" style="color:var(--muted)">No students in this batch yet. Click + Admit Student.</td></tr>';
+
+  // Fees Due List
+  const dueStudents = filteredStudents.filter((s) => Number(s.feesDue || 0) > 0);
+  $('#tuitionFeesList').innerHTML = dueStudents.length ? dueStudents.map((s) => `
+    <div class="ar-card">
+      <div class="ar-head">
+        <div class="ar-title-row">
+          <span class="ar-name">${esc(s.studentName)}</span>
+          <span class="role-badge suspended">${formatINR(s.feesDue)} DUE</span>
+          <span class="mini-tag">${esc(s.batchName)}</span>
+        </div>
+        <div class="tpl-actions">
+          <button class="btn btn-primary btn-sm" data-pay-stu="${esc(s.id)}">Record Payment</button>
+          <button class="btn btn-ghost btn-sm" data-fee-alert="${esc(s.id)}">Send Reminder</button>
+        </div>
+      </div>
+      <div class="ar-foot">
+        <span>Parent: ${esc(s.parentName || '-')} · ${esc(s.parentPhone)} · Due date: ${esc(s.dueDate || '-')}</span>
+        <span>Monthly: ${formatINR(s.monthlyFee)}</span>
+      </div>
+    </div>
+  `).join('') : '<div class="empty-state" style="padding:20px"><h3>All fees cleared!</h3><p>No pending dues in this batch.</p></div>';
+
+  // Exams List
+  $('#tuitionExamsList').innerHTML = exams.length ? exams.map((e) => {
+    const bName = e.batchId === 'all' ? 'All Batches' : (batches.find((b) => b.id === e.batchId)?.name || 'Batch');
+    return `
+      <div class="ar-card">
+        <div class="ar-head">
+          <div class="ar-title-row">
+            <span class="ar-name">${esc(e.title)}</span>
+            <span class="ar-match-pill">${esc(bName)}</span>
+            <span class="mini-tag">${esc(e.date)} · ${esc(e.time)}</span>
+          </div>
+          <div class="tpl-actions">
+            <button class="btn btn-primary btn-sm" data-send-exam="${esc(e.id)}" data-exam-batch="${esc(e.batchId)}">Send Exam Alert</button>
+            <button class="btn btn-ghost btn-sm" style="color:var(--danger)" data-del-exam="${esc(e.id)}">Delete</button>
+          </div>
+        </div>
+        <div class="ar-reply">${esc(e.subject || '')}${e.room ? ' · ' + esc(e.room) : ''} · Max Marks: ${e.maxMarks}\nSyllabus: ${esc(e.syllabus || 'As taught in class')}</div>
+        <div class="ar-foot"><span>${e.alertSentCount || 0} alerts generated/sent</span></div>
+      </div>
+    `;
+  }).join('') : '<span class="panel-sub">No upcoming exams yet. Click + Add Exam.</span>';
+
+  // Batches & Specific Group Links
+  $('#tuitionBatchesList').innerHTML = batches.map((b) => {
+    const count = students.filter((s) => s.batchId === b.id).length;
+    return `
+      <div class="ar-card">
+        <div class="ar-head">
+          <div class="ar-title-row">
+            <span class="ar-name">${esc(b.name)}</span>
+            <span class="ar-match-pill">${count} students · ${formatINR(b.monthlyFee)}/mo</span>
+          </div>
+          <div class="tpl-actions" style="flex-wrap:wrap">
+            <button class="btn btn-primary btn-sm" data-send-batch-link="${esc(b.id)}">Send Group Link to Batch</button>
+            <a class="btn btn-ghost btn-sm" href="${esc(pdfHref(`/api/tuition/students/pdf?batchId=${encodeURIComponent(b.id)}`))}" target="_blank">PDF Roster</a>
+            <button class="btn btn-ghost btn-sm" data-edit-batch="${esc(b.id)}">Edit</button>
+            <button class="btn btn-ghost btn-sm" style="color:var(--danger)" data-del-batch="${esc(b.id)}">&times;</button>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--muted)">${esc(b.subject)} · ${esc(b.schedule)}</div>
+        <div class="ar-reply" style="background:var(--surface)">${b.groupLink ? `<a href="${esc(b.groupLink)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-family:var(--font-mono)">${esc(b.groupLink)}</a>` : 'No group link added yet — click Edit.'}</div>
+      </div>
+    `;
+  }).join('');
+
+  // Receipts List
+  $('#tuitionReceiptsList').innerHTML = receipts.length ? receipts.map((r) => `
+    <div class="ar-card">
+      <div class="ar-head">
+        <div class="ar-title-row">
+          <span class="ar-name">${esc(r.studentName)}</span>
+          <span class="ar-match-pill">${esc(r.receiptNo)}</span>
+          <span class="role-badge${r.balanceDue > 0 ? ' dev' : ''}">${r.type === 'admission' ? 'ADMISSION' : 'FEE'}</span>
+        </div>
+        <div class="tpl-actions">
+          <a class="btn btn-primary btn-sm" href="${esc(pdfHref(`/api/tuition/receipts/${encodeURIComponent(r.id)}/pdf`))}" target="_blank">Open PDF</a>
+        </div>
+      </div>
+      <div class="ar-foot">
+        <span>${esc(r.batchName)} · Paid ${formatINR(r.amountPaid)} (${esc(r.paymentMode)}) · Due ${formatINR(r.balanceDue)}</span>
+        <span>${relTime(r.createdAt)}</span>
+      </div>
+    </div>
+  `).join('') : '<span class="panel-sub">No receipts generated yet.</span>';
+
+  // Institute Form
+  const iform = $('#instituteForm');
+  if (iform && institute) {
+    iform.name.value = institute.name || '';
+    iform.teacherName.value = institute.teacherName || '';
+    iform.phone.value = institute.phone || '';
+    iform.address.value = institute.address || '';
+    iform.upiId.value = institute.upiId || '';
+  }
+
+  // Row event bindings
+  $$('[data-pay-stu]').forEach((btn) => btn.addEventListener('click', () => {
+    const s = students.find((x) => x.id === btn.dataset.payStu);
+    if (!s) return;
+    const f = $('#payFeeForm');
+    f.reset();
+    f.studentId.value = s.id;
+    f.amountPaid.value = s.feesDue || s.monthlyFee;
+    $('#payFeeTitle').textContent = `Record Fee · ${s.studentName}`;
+    $('#payFeeModal').classList.remove('hidden');
+  }));
+
+  $$('[data-fee-alert]').forEach((btn) => btn.addEventListener('click', () => sendTuitionAlert({ type: 'fee_due', studentId: btn.dataset.feeAlert })));
+  $$('[data-group-alert]').forEach((btn) => btn.addEventListener('click', () => sendTuitionAlert({ type: 'group_link', studentId: btn.dataset.groupAlert })));
+  $$('[data-del-stu]').forEach((btn) => btn.addEventListener('click', async () => {
+    if (!confirm('Remove this student?')) return;
+    await api(`/api/tuition/students/${encodeURIComponent(btn.dataset.delStu)}`, { method: 'DELETE' });
+    await refreshTuition();
+    toast('Student removed');
+  }));
+
+  $$('[data-send-exam]').forEach((btn) => btn.addEventListener('click', () => sendTuitionAlert({ type: 'exam', examId: btn.dataset.sendExam, batchId: btn.dataset.examBatch })));
+  $$('[data-del-exam]').forEach((btn) => btn.addEventListener('click', async () => {
+    await api(`/api/tuition/exams/${encodeURIComponent(btn.dataset.delExam)}`, { method: 'DELETE' });
+    await refreshTuition();
+    toast('Exam deleted');
+  }));
+
+  $$('[data-send-batch-link]').forEach((btn) => btn.addEventListener('click', () => sendTuitionAlert({ type: 'group_link', batchId: btn.dataset.sendBatchLink })));
+  $$('[data-edit-batch]').forEach((btn) => btn.addEventListener('click', () => openBatchModal(batches.find((b) => b.id === btn.dataset.editBatch))));
+  $$('[data-del-batch]').forEach((btn) => btn.addEventListener('click', async () => {
+    if (!confirm('Delete this batch?')) return;
+    await api(`/api/tuition/batches/${encodeURIComponent(btn.dataset.delBatch)}`, { method: 'DELETE' });
+    await refreshTuition();
+    toast('Batch deleted');
+  }));
+}
+
+function showReceiptSuccessModal(title, data) {
+  $('#rcpSuccessTitle').textContent = title;
+  $('#rcpSuccessBody').innerHTML = `
+    <div class="preview-box">
+      <div class="preview-label">Receipt ${esc(data.receipt.receiptNo)}</div>
+      <div class="preview-text">${esc(data.receiptMessage)}</div>
+    </div>
+    <div class="form-actions split">
+      <a class="btn btn-primary" href="${esc(pdfHref(data.pdfUrl))}" target="_blank">Download / Print PDF Receipt</a>
+      <a class="btn btn-ghost" href="${esc(data.waLink)}" target="_blank" rel="noopener noreferrer">Send on WhatsApp (wa.me) &rarr;</a>
+    </div>
+  `;
+  $('#receiptSuccessModal').classList.remove('hidden');
+}
+
+async function sendTuitionAlert(payload) {
+  try {
+    const method = (state.mode === 'live' && state.waStatus.state === 'connected') ? 'whatsapp_web' : 'wa_link';
+    const res = await api('/api/tuition/alerts/send', {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, method }),
+    });
+    const labels = { fee_due: 'Fee Due Alerts', exam: 'Exam Alerts', group_link: 'Batch Group Links' };
+    const out = $('#tuitionAlertsOut');
+    out.classList.remove('hidden');
+    out.innerHTML = `
+      <div class="panel-head" style="margin-bottom:8px">
+        <div>
+          <h2>${labels[res.type] || 'Alerts'} Ready (${res.count})</h2>
+          <p class="panel-sub">${method === 'whatsapp_web' ? 'Sent directly via linked WhatsApp Web' : 'Tap any button below to open personalized WhatsApp chat'}</p>
+        </div>
+        <button class="icon-btn" id="closeAlertsOutBtn">&times;</button>
+      </div>
+      <div class="ar-list">
+        ${res.results.map((r) => `
+          <div class="result-row">
+            <div><strong>${esc(r.studentName)}</strong> <span class="mini-tag">${esc(r.batchName)}</span> <span style="font-size:11.5px;color:var(--muted);font-family:var(--font-mono)">${esc(r.parentPhone)}</span></div>
+            <a class="btn btn-primary btn-sm" href="${esc(r.waLink)}" target="_blank" rel="noopener noreferrer">Open WhatsApp &rarr;</a>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    $('#closeAlertsOutBtn').addEventListener('click', () => out.classList.add('hidden'));
+    toast(`${res.count} ${labels[res.type] || 'alerts'} ready`);
+    if (res.type === 'exam') refreshTuition();
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+function openBatchModal(batch = null) {
+  const f = $('#batchForm');
+  f.reset();
+  f.id.value = batch?.id || '';
+  f.name.value = batch?.name || '';
+  f.monthlyFee.value = batch?.monthlyFee ?? 2000;
+  f.subject.value = batch?.subject || '';
+  f.schedule.value = batch?.schedule || '';
+  f.groupLink.value = batch?.groupLink || '';
+  $('#batchModalTitle').textContent = batch ? `Edit ${batch.name}` : 'Add Batch & Group Link';
+  $('#batchModal').classList.remove('hidden');
+}
+
+$('#tuitionSubTabs').querySelectorAll('button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    tuitionTab = btn.dataset.ttab;
+    $('#tuitionSubTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+    renderTuition();
+  });
+});
+
+$('#tuitionBatchFilter').addEventListener('change', (e) => {
+  tuitionBatchFilter = e.target.value;
+  renderTuition();
+});
+
+$('#downloadRosterPdfBtn').addEventListener('click', () => {
+  window.open(pdfHref(`/api/tuition/students/pdf?batchId=${encodeURIComponent(tuitionBatchFilter)}`), '_blank');
+});
+
+$('#openAdmitModalBtn').addEventListener('click', () => {
+  const f = $('#admitForm');
+  f.reset();
+  const firstBatch = tuitionData?.batches?.[0];
+  if (firstBatch) {
+    $('#admitMonthlyFee').value = firstBatch.monthlyFee;
+    $('#admitPaidNow').value = 500 + Number(firstBatch.monthlyFee || 0);
+  }
+  $('#admitModal').classList.remove('hidden');
+});
+
+$('#admitBatchSelect').addEventListener('change', (e) => {
+  const b = tuitionData?.batches?.find((x) => x.id === e.target.value);
+  if (b) {
+    $('#admitMonthlyFee').value = b.monthlyFee;
+    $('#admitPaidNow').value = Number($('#admitAdmFee').value || 0) + Number(b.monthlyFee || 0);
+  }
+});
+
+$('#admitForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    const res = await api('/api/tuition/students/admit', {
+      method: 'POST',
+      body: JSON.stringify({
+        studentName: fd.get('studentName'),
+        parentName: fd.get('parentName'),
+        parentPhone: fd.get('parentPhone'),
+        studentPhone: fd.get('studentPhone'),
+        batchId: fd.get('batchId'),
+        paymentMode: fd.get('paymentMode'),
+        admissionFee: Number(fd.get('admissionFee') || 0),
+        monthlyFee: Number(fd.get('monthlyFee') || 0),
+        amountPaid: Number(fd.get('amountPaid') || 0),
+        notes: fd.get('notes'),
+      }),
+    });
+    $('#admitModal').classList.add('hidden');
+    await refreshTuition();
+    showReceiptSuccessModal(`Admission Successful — ${res.student.studentName}`, res);
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+$('#payFeeForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const studentId = fd.get('studentId');
+  try {
+    const res = await api(`/api/tuition/students/${encodeURIComponent(studentId)}/pay`, {
+      method: 'POST',
+      body: JSON.stringify({
+        amountPaid: Number(fd.get('amountPaid') || 0),
+        paymentMode: fd.get('paymentMode'),
+        notes: fd.get('notes'),
+      }),
+    });
+    $('#payFeeModal').classList.add('hidden');
+    await refreshTuition();
+    showReceiptSuccessModal(`Fee Receipt — ${res.student.studentName}`, res);
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+async function runFeeCycle() {
+  if (!confirm(`Add 1 month's tuition fee due for ${tuitionBatchFilter === 'all' ? 'ALL students' : 'selected batch'}?`)) return;
+  const res = await api('/api/tuition/fees/add-cycle', { method: 'POST', body: JSON.stringify({ batchId: tuitionBatchFilter }) });
+  await refreshTuition();
+  toast(`Added monthly fee due to ${res.updated} students`);
+}
+$('#addFeeCycleBtn').addEventListener('click', runFeeCycle);
+$('#addFeeCycleBtn2').addEventListener('click', runFeeCycle);
+$('#sendAllFeeAlertsBtn').addEventListener('click', () => sendTuitionAlert({ type: 'fee_due', batchId: tuitionBatchFilter }));
+
+$('#openExamModalBtn').addEventListener('click', () => {
+  $('#examForm').reset();
+  const d = new Date();
+  d.setDate(d.getDate() + 3);
+  $('#examForm').date.value = d.toISOString().slice(0, 10);
+  $('#examModal').classList.remove('hidden');
+});
+
+$('#examForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    await api('/api/tuition/exams', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: fd.get('title'),
+        batchId: fd.get('batchId'),
+        subject: fd.get('subject'),
+        date: fd.get('date'),
+        time: fd.get('time'),
+        room: fd.get('room'),
+        maxMarks: Number(fd.get('maxMarks') || 40),
+        syllabus: fd.get('syllabus'),
+      }),
+    });
+    $('#examModal').classList.add('hidden');
+    await refreshTuition();
+    toast('Exam scheduled');
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+$('#openBatchModalBtn').addEventListener('click', () => openBatchModal());
+$('#batchForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    await api('/api/tuition/batches', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: fd.get('id') || undefined,
+        name: fd.get('name'),
+        monthlyFee: Number(fd.get('monthlyFee') || 0),
+        subject: fd.get('subject'),
+        schedule: fd.get('schedule'),
+        groupLink: fd.get('groupLink'),
+      }),
+    });
+    $('#batchModal').classList.add('hidden');
+    await refreshTuition();
+    toast('Batch saved');
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+$('#instituteForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    await api('/api/tuition/institute', {
+      method: 'PATCH',
+      body: JSON.stringify({
+        name: fd.get('name'),
+        teacherName: fd.get('teacherName'),
+        phone: fd.get('phone'),
+        address: fd.get('address'),
+        upiId: fd.get('upiId'),
+      }),
+    });
+    await refreshTuition();
+    toast('Institute profile saved');
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+socket.on('crm:tuition_refresh', () => {
+  if (state.view === 'tuition') refreshTuition();
 });
 
 bootstrap().catch((err) => {
