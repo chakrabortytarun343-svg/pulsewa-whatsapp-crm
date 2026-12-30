@@ -1,15 +1,20 @@
-# PulseWA — WhatsApp Tuition & Sharing CRM (v1.2.0)
+# PulseWA — WhatsApp Tuition & Sharing CRM (v1.3.0)
 
-Built for **Tuition Teachers & Coaching Classes** — complete **Node.js + Baileys Web App** and **Native Material Design 3 Android App** with **real PDF receipts & student rosters**.
+Built for **Tuition Teachers & Coaching Classes** — complete **Node.js + Baileys Web App** and **Native Material Design 3 Android App** with **real PDF receipts, student rosters, Admin role promotion, and collaborative Admin Teams**.
 
-## Direct Android APK Download (v1.2.0)
-- **[Download PulseWA-CRM-release.apk](https://github.com/chakrabortytarun343-svg/pulsewa-whatsapp-crm/raw/main/downloads/PulseWA-CRM-release.apk)** (Android 7.0+ / target SDK 35, `versionCode 3`, signed release)
+## Direct Android APK Download (v1.3.0)
+- **[Download PulseWA-CRM-release.apk](https://github.com/chakrabortytarun343-svg/pulsewa-whatsapp-crm/raw/main/downloads/PulseWA-CRM-release.apk)** (Android 7.0+ / target SDK 35, `versionCode 4`, signed release)
 
-## What's Fixed in v1.2.0
-- **Security & Auth**: Added token verification middleware to Socket.IO connections, cleared client state on logout, synced Android login with the web server for Live WA Bearer tokens, and enforced developer-controlled account permissions on both Web & Android UIs.
-- **Tuition & Alerts Reliability**: Fixed missing-exam alerts silently falling through to group links (now returns HTTP `400`), flagged empty batch group links cleanly instead of sending blank invites, reassigned orphaned students on batch deletion, validated phone numbers & non-negative fees, and added `PATCH` endpoints for students & exams.
-- **Android 15 & UX Polish**: Added edge-to-edge system-bar/cutout inset handling across all 5 activities (`EdgeToEdgeUtil`), fixed deprecated `scaledDensity` and `android:tint` usages, fixed null-pointer crashes on unassigned batches, added payment mode selector, batch auto-fill on admission, delete/edit actions for batches/students/exams, `+ Add Monthly Fee Due`, institute profile editor, and batch-specific PDF chooser.
-- **PDF & Form Polish**: Right-aligned monetary columns, clipped long text, added null/NaN/date safety, and added continuation-page table headers & page numbers in Android roster PDFs. Also auto-syncs admission payment fields and closes open modals on `Escape`.
+## What's New in v1.3.0
+- **Simplified, Premium UI**: Refined warm-alabaster, forest-emerald & slate palette, subtle hairline borders, frosted glass topbar/modals, tabular numerals, calm grouped sidebar navigation (`Workspace` / `Automation` / `Administration`), and **fixed the missing `Tuition Hub` sidebar link** on web.
+- **3-Tier Roles & Admin Promotion**: Upgrade accounts between **`USER`** (Teacher / Staff), **`ADMIN`** (Co-Owner / Team Lead), and **`DEV`** (Developer) with one-click **`Make Admin`** / **`Remove Admin`** buttons inside the upgraded **Developer Console** (plus search, role filter chips, and KPI cards).
+- **Admins Working in Teams**: New **Team Workspace** (Web & Android) with global **Admin Team Collaboration Mode** toggle, multi-team support, shared inbox/student toggles, member assignment, and **Internal Admin Handoff Notes** (post, pin, resolve, delete) synced in real time.
+- **Default Accounts**: Developer `dev` / `dev123`, Admin `admin` / `admin123`, Teacher `agent` / `user123`.
+
+## Previous Fixes (v1.2.0)
+- **Security & Auth**: Socket.IO token auth middleware, clean logout state reset, Android Bearer token sync, and UI permission enforcement.
+- **Tuition & Alerts Reliability**: Fixed missing-exam alerts returning HTTP `400`, empty batch group link warnings, phone/fee validation, batch deletion student reassignment, and `PATCH` endpoints for students & exams.
+- **Android 15 & PDF Polish**: Edge-to-edge inset padding across all 5 activities, deprecation fixes, null guards, right-aligned monetary columns, and multi-page roster headers.
 
 ## Tuition Teacher Features
 - **New Student Admission** — student & parent details, batch assignment, admission + monthly fee, payment mode, auto roll number & receipt number.

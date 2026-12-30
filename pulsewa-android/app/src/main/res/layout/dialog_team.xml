@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="18dp">
+
+    <EditText android:id="@+id/etTeamName" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Team Name (e.g., North Campus Admins)" android:inputType="textCapWords" android:paddingHorizontal="12dp" />
+    <EditText android:id="@+id/etTeamBranch" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Branch / Campus" android:inputType="textCapWords" android:paddingHorizontal="12dp" />
+    <EditText android:id="@+id/etTeamDesc" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_input" android:hint="Short description" android:inputType="textCapSentences" android:paddingHorizontal="12dp" />
+
+    <CheckBox android:id="@+id/cbTeamCollab" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Enable Admin Team Mode" />
+    <CheckBox android:id="@+id/cbTeamSharedInbox" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Shared WhatsApp Inbox" />
+    <CheckBox android:id="@+id/cbTeamSharedStudents" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Shared Students &amp; Fees" />
+</LinearLayout>

@@ -172,11 +172,16 @@ const VIEW_TITLES = {
   sharing: 'Share & Templates',
   autoreplies: 'Auto-Replies',
   connect: 'WhatsApp Web Login',
+  teams: 'Team Workspace',
   dev: 'Developer Console',
 };
 
 function switchView(view) {
-  if (view === 'dev' && state.user?.role !== 'dev') {
+  const role = state.user?.role;
+  if (view === 'dev' && role !== 'dev') {
+    view = 'dashboard';
+  }
+  if (view === 'teams' && role !== 'dev' && role !== 'admin') {
     view = 'dashboard';
   }
   state.view = view;
@@ -184,7 +189,7 @@ function switchView(view) {
   $$('.view').forEach((sec) => sec.classList.toggle('active', sec.id === `view-${view}`));
   $('#pageTitle').textContent = VIEW_TITLES[view] || 'PulseWA';
   $('#rangeControl').classList.toggle('hidden', view !== 'dashboard');
-  const canExport = state.user?.role === 'dev' || state.user?.permissions?.canExport !== false;
+  const canExport = role === 'dev' || role === 'admin' || state.user?.permissions?.canExport !== false;
   $('#exportCsvBtn').classList.toggle('hidden', view !== 'dashboard' || !canExport);
   $('#sidebar').classList.remove('open');
 
@@ -195,18 +200,26 @@ function switchView(view) {
   if (view === 'sharing') renderSharing();
   if (view === 'autoreplies') refreshAutoReplies();
   if (view === 'connect') renderWaStatus();
+  if (view === 'teams') refreshTeamsView();
   if (view === 'dev') refreshDevConsole();
 }
 
 function renderUserUi() {
   const u = state.user;
   if (!u) return;
-  const isDev = u.role === 'dev';
+  const role = u.role === 'dev' ? 'dev' : u.role === 'admin' ? 'admin' : 'user';
+  const isDev = role === 'dev';
+  const isAdmin = role === 'admin';
+  const isPrivileged = isDev || isAdmin;
   $('#currentUserName').textContent = u.displayName || u.username;
   $('#currentUserHandle').textContent = `@${u.username}`;
   const roleEl = $('#currentUserRole');
-  roleEl.textContent = isDev ? 'DEV' : 'USER';
-  roleEl.className = `role-badge${isDev ? ' dev' : ''}`;
+  roleEl.textContent = isDev ? 'DEV' : isAdmin ? 'ADMIN' : 'USER';
+  roleEl.className = `role-badge${isDev ? ' dev' : isAdmin ? ' admin' : ''}`;
+  const adminLabel = $('#navAdminLabel');
+  if (adminLabel) adminLabel.classList.toggle('hidden', !isPrivileged);
+  const navTeams = $('#nav-teams');
+  if (navTeams) navTeams.classList.toggle('hidden', !isPrivileged);
   $('#nav-dev').classList.toggle('hidden', !isDev);
 
   const banner = $('#impersonationBanner');
@@ -218,10 +231,10 @@ function renderUserUi() {
   }
 
   // Enforce permission hints on UI buttons
-  const canExport = isDev || u.permissions?.canExport !== false;
-  const canAr = isDev || u.permissions?.canManageAutoReplies !== false;
-  const canBroadcast = isDev || u.permissions?.canBroadcast !== false;
-  const canWa = isDev || u.permissions?.canConnectWA !== false;
+  const canExport = isPrivileged || u.permissions?.canExport !== false;
+  const canAr = isPrivileged || u.permissions?.canManageAutoReplies !== false;
+  const canBroadcast = isPrivileged || u.permissions?.canBroadcast !== false;
+  const canWa = isPrivileged || u.permissions?.canConnectWA !== false;
   $('#exportCsvBtn').classList.toggle('hidden', state.view !== 'dashboard' || !canExport);
   const jsonExport = document.querySelector('a[href^="/api/export/conversations.json"]');
   if (jsonExport) {
@@ -254,6 +267,8 @@ async function bootstrap() {
   state.templates = data.templates || [];
   state.campaigns = data.campaigns || [];
   state.autoReplies = data.autoReplies || [];
+  state.teams = data.teams || [];
+  state.myTeam = data.myTeam || null;
 
   hideAuthOverlay();
   syncSocketAuth();
@@ -267,6 +282,8 @@ async function bootstrap() {
   renderAutoReplies();
   if (state.user?.role === 'dev' && state.view === 'dev') {
     await refreshDevConsole();
+  } else if ((state.user?.role === 'admin' || state.user?.role === 'dev') && state.view === 'teams') {
+    await refreshTeamsView();
   }
 }
 
@@ -1548,6 +1565,9 @@ $('#logoutBtn').addEventListener('click', async () => {
   state.activeChatId = null;
   state.activeChat = null;
   state.devUsers = [];
+  state.devTeams = [];
+  state.teams = [];
+  state.teamDirectory = [];
   state.devAudit = [];
   tuitionData = null;
   showAuthOverlay('user');
@@ -1566,12 +1586,31 @@ $('#returnDevBtn').addEventListener('click', async () => {
   }
 });
 
+// Developer & Team Workspace State
+let devSubTab = 'accounts';
+let devRoleFilter = 'all';
+let devSearchTerm = '';
+
+function roleBadgeHtml(role) {
+  if (role === 'dev') return '<span class="role-badge dev">DEV</span>';
+  if (role === 'admin') return '<span class="role-badge admin">ADMIN</span>';
+  return '<span class="role-badge">USER</span>';
+}
+
+function teamNameById(teamId) {
+  const list = state.devTeams || state.teams || [];
+  return list.find((t) => t.id === teamId)?.name || 'Unassigned';
+}
+
 // Developer Console
 async function refreshDevConsole() {
   if (state.user?.role !== 'dev') return;
   try {
     const res = await api('/api/dev/users');
     state.devUsers = res.items || [];
+    state.devTeams = res.teams || [];
+    state.teams = res.teams || [];
+    state.teamCollabEnabled = res.teamCollabEnabled !== false;
     state.devActiveSessions = res.activeSessions || 0;
     state.devAudit = res.auditLog || [];
     renderDevConsole();
@@ -1580,11 +1619,48 @@ async function refreshDevConsole() {
   }
 }
 
+async function refreshTeamsView() {
+  if (state.user?.role !== 'dev' && state.user?.role !== 'admin') return;
+  try {
+    const res = await api('/api/teams');
+    state.teams = res.items || [];
+    state.teamDirectory = res.directory || [];
+    state.teamCollabEnabled = res.teamCollabEnabled !== false;
+    const sub = $('#teamCollabSub');
+    if (sub) {
+      sub.textContent = state.teamCollabEnabled
+        ? 'Admin Team Mode is ON — co-admins in the same team share inbox conversations, students, and handoff notes.'
+        : 'Admin Team Mode is currently paused by a Developer.';
+    }
+    const container = $('#teamsWorkspaceContainer');
+    if (container) {
+      renderTeamsGrid(container, state.teams, state.teamDirectory, {
+        isDev: state.user?.role === 'dev',
+        onChanged: async () => { await refreshTeamsView(); },
+      });
+    }
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+function syncDevSubTabUi() {
+  $$('#devSubTabs button').forEach((b) => b.classList.toggle('active', b.dataset.devtab === devSubTab));
+  ['accounts', 'teams', 'audit'].forEach((t) => {
+    const el = $(`#devTab-${t}`);
+    if (el) el.classList.toggle('hidden', t !== devSubTab);
+  });
+}
+
 function renderDevConsole() {
-  const users = state.devUsers;
+  syncDevSubTabUi();
+  const users = state.devUsers || [];
+  const teams = state.devTeams || [];
   const activeCount = users.filter((u) => u.active).length;
+  const adminCount = users.filter((u) => u.role === 'admin').length;
   const devCount = users.filter((u) => u.role === 'dev').length;
-  const normalCount = users.filter((u) => u.role !== 'dev').length;
+  const collabToggle = $('#globalCollabToggle');
+  if (collabToggle) collabToggle.checked = state.teamCollabEnabled !== false;
 
   $('#devKpiGrid').innerHTML = `
     <div class="kpi-card">
@@ -1593,44 +1669,58 @@ function renderDevConsole() {
       <div class="kpi-meta">${activeCount} active</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">Normal Accounts</div>
-      <div class="kpi-value">${normalCount}</div>
-      <div class="kpi-meta">Managed by devs</div>
+      <div class="kpi-label">Admins</div>
+      <div class="kpi-value">${adminCount}</div>
+      <div class="kpi-meta">Can lead &amp; work in teams</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">Developers</div>
-      <div class="kpi-value">${devCount}</div>
-      <div class="kpi-meta">Full console access</div>
+      <div class="kpi-label">Teams</div>
+      <div class="kpi-value">${teams.length}</div>
+      <div class="kpi-meta">${state.teamCollabEnabled !== false ? 'Collaboration ON' : 'Collaboration OFF'}</div>
     </div>
     <div class="kpi-card">
       <div class="kpi-label">Active Sessions</div>
-      <div class="kpi-value">${state.devActiveSessions}</div>
-      <div class="kpi-meta">Live signed-in tokens</div>
+      <div class="kpi-value">${state.devActiveSessions || 0}</div>
+      <div class="kpi-meta">${devCount} developer${devCount === 1 ? '' : 's'}</div>
     </div>
   `;
 
   const permLabels = [
     ['canManageAutoReplies', 'Auto-Replies'],
-    ['canBroadcast', 'Share/Broadcast'],
+    ['canBroadcast', 'Share'],
     ['canExport', 'Exports'],
     ['canConnectWA', 'WA QR'],
   ];
 
-  $('#devUsersList').innerHTML = users.map((u) => {
+  const q = devSearchTerm.trim().toLowerCase();
+  const filtered = users.filter((u) => {
+    if (devRoleFilter !== 'all' && u.role !== devRoleFilter) return false;
+    if (q && !(`${u.displayName} ${u.username} ${u.notes || ''}`.toLowerCase().includes(q))) return false;
+    return true;
+  });
+
+  $('#devUsersList').innerHTML = filtered.length ? filtered.map((u) => {
     const isSelf = u.id === state.user?.id;
     const isDev = u.role === 'dev';
+    const isAdmin = u.role === 'admin';
     const permsHtml = permLabels.map(([k, lbl]) => {
-      const on = isDev || u.permissions?.[k] !== false;
+      const on = isDev || isAdmin || u.permissions?.[k] !== false;
       return `<span class="perm-pill${on ? '' : ' off'}">${lbl}</span>`;
     }).join('');
+    const promoBtn = !isDev
+      ? (isAdmin
+          ? `<button class="btn btn-ghost btn-sm" data-dev-role="${esc(u.id)}" data-target-role="user">Remove Admin</button>`
+          : `<button class="btn btn-admin-promote btn-sm" data-dev-role="${esc(u.id)}" data-target-role="admin">Make Admin</button>`)
+      : '';
     return `
       <div class="ar-card${u.active ? '' : ' disabled'}">
         <div class="ar-head">
           <div class="ar-title-row">
             <span class="ar-name">${esc(u.displayName)}</span>
-            <span class="role-badge${isDev ? ' dev' : ''}">${isDev ? 'DEV' : 'USER'}</span>
+            ${roleBadgeHtml(u.role)}
             ${u.active ? '' : '<span class="role-badge suspended">SUSPENDED</span>'}
-            <span style="font-size:11.5px;color:var(--muted);font-family:var(--font-mono)">@${esc(u.username)}</span>
+            <span class="perm-pill off" style="opacity:1">@${esc(u.username)}</span>
+            <span style="font-size:11.5px;color:var(--muted)">Team: <strong>${esc(teamNameById(u.teamId))}</strong></span>
           </div>
           <label class="toggle-wrap" title="Activate / Suspend account">
             <input type="checkbox" data-dev-active="${esc(u.id)}"${u.active ? ' checked' : ''}${isSelf ? ' disabled' : ''} />
@@ -1642,14 +1732,34 @@ function renderDevConsole() {
         <div class="ar-foot">
           <span>Last login: ${u.lastLoginAt ? relTime(u.lastLoginAt) : 'never'}</span>
           <div class="tpl-actions" style="flex-wrap:wrap">
-            ${!isSelf && u.active ? `<button class="btn btn-ghost btn-sm" data-dev-impersonate="${esc(u.id)}">Open as User</button>` : ''}
-            <button class="btn btn-ghost btn-sm" data-dev-edit="${esc(u.id)}">Edit / Reset PW</button>
+            ${promoBtn}
+            ${!isSelf && u.active ? `<button class="btn btn-ghost btn-sm" data-dev-impersonate="${esc(u.id)}">Inspect</button>` : ''}
+            <button class="btn btn-ghost btn-sm" data-dev-edit="${esc(u.id)}">Edit</button>
             ${!isSelf ? `<button class="btn btn-ghost btn-sm" style="color:var(--danger)" data-dev-del="${esc(u.id)}">Delete</button>` : ''}
           </div>
         </div>
       </div>
     `;
-  }).join('');
+  }).join('') : '<span class="panel-sub">No accounts match your filter.</span>';
+
+  // Wire role promote / demote buttons
+  $('#devUsersList').querySelectorAll('[data-dev-role]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const targetRole = btn.dataset.targetRole;
+      const target = users.find((u) => u.id === btn.dataset.devRole);
+      if (!target) return;
+      try {
+        await api(`/api/dev/users/${encodeURIComponent(target.id)}/role`, {
+          method: 'POST',
+          body: JSON.stringify({ role: targetRole }),
+        });
+        await refreshDevConsole();
+        toast(targetRole === 'admin' ? `${target.displayName} promoted to Admin` : `${target.displayName} set to Teacher/User`);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  });
 
   $('#devUsersList').querySelectorAll('[data-dev-active]').forEach((cb) => {
     cb.addEventListener('change', async () => {
@@ -1699,6 +1809,14 @@ function renderDevConsole() {
     });
   });
 
+  const devTeamsEl = $('#devTeamsContainer');
+  if (devTeamsEl) {
+    renderTeamsGrid(devTeamsEl, teams, users, {
+      isDev: true,
+      onChanged: async () => { await refreshDevConsole(); },
+    });
+  }
+
   $('#devAuditList').innerHTML = state.devAudit.length
     ? state.devAudit.map((entry) => `
       <div class="cmp-card">
@@ -1712,9 +1830,197 @@ function renderDevConsole() {
     : '<span class="panel-sub">No activity recorded yet.</span>';
 }
 
+function renderTeamsGrid(container, teams, directory, { isDev = false, onChanged }) {
+  if (!teams.length) {
+    container.innerHTML = '<div class="panel-sub">No teams yet. Click "+ New Team" to create one.</div>';
+    return;
+  }
+
+  container.innerHTML = teams.map((t) => {
+    const memberIds = new Set((t.members || []).map((m) => m.id));
+    const available = (directory || []).filter((u) => !memberIds.has(u.id) && (isDev || u.role !== 'dev'));
+    const membersHtml = (t.members || []).length
+      ? t.members.map((m) => `
+          <span class="member-pill">
+            ${roleBadgeHtml(m.role)}
+            <span>${esc(m.displayName)}</span>
+            ${(isDev || m.role !== 'dev') ? `<button type="button" title="Remove from team" data-rm-team="${esc(t.id)}" data-rm-user="${esc(m.id)}">&times;</button>` : ''}
+          </span>
+        `).join('')
+      : '<span class="panel-sub">No members assigned yet.</span>';
+
+    const notesHtml = (t.notes || []).length
+      ? t.notes.map((n) => `
+          <div class="team-note-item${n.pinned ? ' pinned' : ''}${n.resolved ? ' resolved' : ''}">
+            <div class="team-note-meta">
+              <span><strong>${esc(n.author)}</strong> · ${roleBadgeHtml(n.authorRole)} · ${relTime(n.createdAt)}</span>
+              <span class="team-note-actions">
+                <button type="button" data-pin-team="${esc(t.id)}" data-pin-note="${esc(n.id)}" data-pinned="${n.pinned ? '1' : '0'}">${n.pinned ? 'Unpin' : 'Pin'}</button>
+                <button type="button" data-res-team="${esc(t.id)}" data-res-note="${esc(n.id)}" data-resolved="${n.resolved ? '1' : '0'}">${n.resolved ? 'Reopen' : 'Done'}</button>
+                <button type="button" data-del-team="${esc(t.id)}" data-del-note="${esc(n.id)}">Del</button>
+              </span>
+            </div>
+            <div>${esc(n.text)}</div>
+          </div>
+        `).join('')
+      : '<span class="panel-sub" style="font-size:12px">No team handoff notes yet. Post one below to coordinate with co-admins.</span>';
+
+    return `
+      <div class="team-card">
+        <div class="team-card-head">
+          <div>
+            <div class="team-title">${esc(t.name)}</div>
+            <div class="team-branch">${esc(t.branch || 'Shared Workspace')} · ${t.memberCount || 0} members (${t.adminsCount || 0} admin/dev)</div>
+          </div>
+          <div class="tpl-actions">
+            <button type="button" class="btn btn-ghost btn-sm" data-edit-team="${esc(t.id)}">Edit</button>
+            ${isDev && teams.length > 1 ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--danger)" data-delete-team="${esc(t.id)}">Delete</button>` : ''}
+          </div>
+        </div>
+        ${t.description ? `<div style="font-size:12.5px;color:var(--ink-2)">${esc(t.description)}</div>` : ''}
+        <div class="team-toggles">
+          <span class="perm-pill${t.collabMode ? '' : ' off'}">Team Mode: ${t.collabMode ? 'ON' : 'OFF'}</span>
+          <span class="perm-pill${t.sharedInbox ? '' : ' off'}">Shared Inbox</span>
+          <span class="perm-pill${t.sharedStudents ? '' : ' off'}">Shared Students</span>
+        </div>
+        <div>
+          <div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:7px;text-transform:uppercase;letter-spacing:0.05em">Team Members</div>
+          <div class="team-member-list">${membersHtml}</div>
+          ${available.length ? `
+            <div class="team-add-row" style="margin-top:9px">
+              <select data-add-member-select="${esc(t.id)}">
+                ${available.map((u) => `<option value="${esc(u.id)}">${esc(u.displayName)} (@${esc(u.username)} · ${u.role.toUpperCase()})</option>`).join('')}
+              </select>
+              <button type="button" class="btn btn-ghost btn-sm" data-add-member-btn="${esc(t.id)}">+ Add</button>
+            </div>
+          ` : ''}
+        </div>
+        <div class="team-notes-box">
+          <div style="font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em">Admin Handoff Notes</div>
+          <form class="team-note-form" data-note-form="${esc(t.id)}">
+            <input type="text" name="text" placeholder="Write a note for co-admins in this team..." required />
+            <button type="submit" class="btn btn-primary btn-sm">Post</button>
+          </form>
+          ${notesHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.querySelectorAll('[data-edit-team]').forEach((btn) => {
+    btn.addEventListener('click', () => openTeamModal(teams.find((t) => t.id === btn.dataset.editTeam)));
+  });
+
+  container.querySelectorAll('[data-delete-team]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const target = teams.find((t) => t.id === btn.dataset.deleteTeam);
+      if (!target || !confirm(`Delete team "${target.name}"? Members will be moved to another team.`)) return;
+      try {
+        await api(`/api/teams/${encodeURIComponent(target.id)}`, { method: 'DELETE' });
+        toast(`Deleted "${target.name}"`);
+        if (onChanged) await onChanged();
+      } catch (err) { toast(err.message, true); }
+    });
+  });
+
+  container.querySelectorAll('[data-add-member-btn]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const tid = btn.dataset.addMemberBtn;
+      const sel = container.querySelector(`[data-add-member-select="${CSS.escape(tid)}"]`);
+      if (!sel?.value) return;
+      try {
+        await api(`/api/teams/${encodeURIComponent(tid)}/members`, {
+          method: 'POST',
+          body: JSON.stringify({ userId: sel.value }),
+        });
+        toast('Member added to team');
+        if (onChanged) await onChanged();
+      } catch (err) { toast(err.message, true); }
+    });
+  });
+
+  container.querySelectorAll('[data-rm-team]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await api(`/api/teams/${encodeURIComponent(btn.dataset.rmTeam)}/members/${encodeURIComponent(btn.dataset.rmUser)}`, {
+          method: 'DELETE',
+        });
+        toast('Member removed from team');
+        if (onChanged) await onChanged();
+      } catch (err) { toast(err.message, true); }
+    });
+  });
+
+  container.querySelectorAll('[data-note-form]').forEach((form) => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = form.text.value.trim();
+      if (!text) return;
+      try {
+        await api(`/api/teams/${encodeURIComponent(form.dataset.noteForm)}/notes`, {
+          method: 'POST',
+          body: JSON.stringify({ text }),
+        });
+        form.reset();
+        toast('Team note posted');
+        if (onChanged) await onChanged();
+      } catch (err) { toast(err.message, true); }
+    });
+  });
+
+  container.querySelectorAll('[data-pin-team]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await api(`/api/teams/${encodeURIComponent(btn.dataset.pinTeam)}/notes/${encodeURIComponent(btn.dataset.pinNote)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ pinned: btn.dataset.pinned !== '1' }),
+        });
+        if (onChanged) await onChanged();
+      } catch (err) { toast(err.message, true); }
+    });
+  });
+
+  container.querySelectorAll('[data-res-team]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await api(`/api/teams/${encodeURIComponent(btn.dataset.resTeam)}/notes/${encodeURIComponent(btn.dataset.resNote)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ resolved: btn.dataset.resolved !== '1' }),
+        });
+        if (onChanged) await onChanged();
+      } catch (err) { toast(err.message, true); }
+    });
+  });
+
+  container.querySelectorAll('[data-del-team]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await api(`/api/teams/${encodeURIComponent(btn.dataset.delTeam)}/notes/${encodeURIComponent(btn.dataset.delNote)}`, {
+          method: 'DELETE',
+        });
+        if (onChanged) await onChanged();
+      } catch (err) { toast(err.message, true); }
+    });
+  });
+}
+
+function openTeamModal(team = null) {
+  const form = $('#teamForm');
+  form.reset();
+  form.id.value = team?.id || '';
+  form.name.value = team?.name || '';
+  form.branch.value = team?.branch || '';
+  form.description.value = team?.description || '';
+  form.collabMode.checked = team ? team.collabMode !== false : true;
+  form.sharedInbox.checked = team ? team.sharedInbox !== false : true;
+  form.sharedStudents.checked = team ? team.sharedStudents !== false : true;
+  $('#teamModalTitle').textContent = team ? `Edit ${team.name}` : 'Create Team';
+  $('#teamModal').classList.remove('hidden');
+}
+
 function syncAccountModalRole() {
-  const isDev = $('#accRoleSelect').value === 'dev';
-  $('#accPermsBox').classList.toggle('hidden', isDev);
+  const role = $('#accRoleSelect').value;
+  $('#accPermsBox').classList.toggle('hidden', role !== 'user');
 }
 
 function openAccountModal(user = null) {
@@ -1731,6 +2037,10 @@ function openAccountModal(user = null) {
   $('#accPasswordLabel').textContent = user ? 'New Password (leave blank to keep current)' : 'Password';
   $('#accModalTitle').textContent = user ? `Edit @${user.username}` : 'Add New Account';
 
+  const teams = state.devTeams || state.teams || [];
+  $('#accTeamSelect').innerHTML = `<option value="">Unassigned</option>` +
+    teams.map((t) => `<option value="${esc(t.id)}"${t.id === user?.teamId ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
+
   const perms = user?.permissions || {};
   form.canManageAutoReplies.checked = perms.canManageAutoReplies !== false;
   form.canBroadcast.checked = perms.canBroadcast !== false;
@@ -1741,16 +2051,82 @@ function openAccountModal(user = null) {
   $('#accountModal').classList.remove('hidden');
 }
 
-$('#addAccountBtn').addEventListener('click', () => openAccountModal());
-$('#accRoleSelect').addEventListener('change', syncAccountModalRole);
+$('#addAccountBtn')?.addEventListener('click', () => openAccountModal());
+$('#accRoleSelect')?.addEventListener('change', syncAccountModalRole);
+$('#createTeamBtn')?.addEventListener('click', () => openTeamModal());
+$('#devCreateTeamBtn')?.addEventListener('click', () => openTeamModal());
 
-$('#accountForm').addEventListener('submit', async (e) => {
+$$('#devSubTabs button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    devSubTab = btn.dataset.devtab;
+    syncDevSubTabUi();
+  });
+});
+
+$$('#devRoleFilters .filter-chip').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    devRoleFilter = chip.dataset.rfilter;
+    $$('#devRoleFilters .filter-chip').forEach((c) => c.classList.toggle('active', c === chip));
+    renderDevConsole();
+  });
+});
+
+$('#devSearchInput')?.addEventListener('input', (e) => {
+  devSearchTerm = e.target.value;
+  renderDevConsole();
+});
+
+$('#globalCollabToggle')?.addEventListener('change', async (e) => {
+  try {
+    const res = await api('/api/dev/settings', {
+      method: 'PATCH',
+      body: JSON.stringify({ teamCollabEnabled: e.target.checked }),
+    });
+    state.teamCollabEnabled = res.teamCollabEnabled;
+    toast(`Admin Team Mode ${res.teamCollabEnabled ? 'enabled' : 'paused'}`);
+    await refreshDevConsole();
+  } catch (err) {
+    e.target.checked = !e.target.checked;
+    toast(err.message, true);
+  }
+});
+
+$('#teamForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const id = form.id.value;
+  const payload = {
+    name: form.name.value.trim(),
+    branch: form.branch.value.trim(),
+    description: form.description.value.trim(),
+    collabMode: form.collabMode.checked,
+    sharedInbox: form.sharedInbox.checked,
+    sharedStudents: form.sharedStudents.checked,
+  };
+  try {
+    if (id) {
+      await api(`/api/teams/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) });
+      toast('Team updated');
+    } else {
+      await api('/api/teams', { method: 'POST', body: JSON.stringify(payload) });
+      toast('Team created');
+    }
+    $('#teamModal').classList.add('hidden');
+    if (state.view === 'dev') await refreshDevConsole();
+    else await refreshTeamsView();
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+$('#accountForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const form = e.target;
   const id = form.id.value;
   const payload = {
     displayName: form.displayName.value.trim(),
     role: form.role.value,
+    teamId: form.teamId.value,
     notes: form.notes.value.trim(),
     permissions: {
       canManageAutoReplies: form.canManageAutoReplies.checked,
@@ -1775,6 +2151,11 @@ $('#accountForm').addEventListener('submit', async (e) => {
   } catch (err) {
     toast(err.message, true);
   }
+});
+
+socket.on('team:note', () => {
+  if (state.view === 'teams') refreshTeamsView();
+  else if (state.view === 'dev' && devSubTab === 'teams') refreshDevConsole();
 });
 
 // ===== Tuition Hub Controller =====

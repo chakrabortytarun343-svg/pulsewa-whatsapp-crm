@@ -36,6 +36,15 @@ import {
   createUserAccount,
   updateUserAccount,
   deleteUserAccount,
+  listTeams,
+  findTeam,
+  createTeam,
+  updateTeam,
+  deleteTeam,
+  assignUserToTeam,
+  addTeamNote,
+  updateTeamNote,
+  deleteTeamNote,
   listAuditLog,
   appendAuditLog,
   resetDemoData,
@@ -147,10 +156,20 @@ function requireDev(req, res, next) {
   next();
 }
 
+function requireAdminOrDev(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Sign-in required.' });
+  }
+  if (req.user.role !== 'dev' && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Admin or Developer account required for team management.' });
+  }
+  next();
+}
+
 function requirePermission(permKey, label) {
   return (req, res, next) => {
     if (!req.user) return res.status(401).json({ error: 'Authentication required.' });
-    if (req.user.role === 'dev') return next();
+    if (req.user.role === 'dev' || req.user.role === 'admin') return next();
     if (!req.user.permissions?.[permKey]) {
       return res.status(403).json({ error: `Permission denied: "${label}" is disabled for your account by a developer.` });
     }
@@ -173,7 +192,7 @@ app.post('/api/auth/login', async (req, res) => {
   }
   const updated = await recordUserLogin(user.id);
   const token = createSession(user.id, { loginPortal: 'user' });
-  await appendAuditLog(user.username, 'login', 'Signed in via Account Login');
+  await appendAuditLog(user.username, 'login', `Signed in (${updated.role})`);
   res.json({ token, user: updated, impersonatedBy: null });
 });
 
@@ -185,7 +204,7 @@ app.post('/api/auth/dev-login', async (req, res) => {
     return res.status(401).json({ error: 'Invalid developer credentials.' });
   }
   if (user.role !== 'dev') {
-    return res.status(403).json({ error: 'Normal accounts cannot sign into the Developer window.' });
+    return res.status(403).json({ error: 'Only Developer accounts can use Developer Login. Admins & teachers should use Account Login.' });
   }
   if (user.active === false) {
     return res.status(403).json({ error: 'This developer account is suspended.' });
@@ -213,7 +232,7 @@ app.post('/api/auth/logout', async (req, res) => {
 
 app.post('/api/auth/return-dev', requireAuth, async (req, res) => {
   const devId = req.authSession?.impersonatedBy;
-  if (!devId) return res.status(400).json({ error: 'Not currently inspecting a normal account.' });
+  if (!devId) return res.status(400).json({ error: 'Not currently inspecting another account.' });
   const devUser = findUserById(devId);
   if (!devUser || devUser.role !== 'dev' || devUser.active === false) {
     return res.status(403).json({ error: 'Original developer account is unavailable.' });
@@ -224,19 +243,32 @@ app.post('/api/auth/return-dev', requireAuth, async (req, res) => {
   res.json({ token, user: publicUser(devUser), impersonatedBy: null });
 });
 
-// Developer Account Management Endpoints
+// Developer Account & Role Management Endpoints
 app.get('/api/dev/users', requireDev, (_req, res) => {
+  const settings = getSettings();
   res.json({
     items: listUsers(),
+    teams: listTeams(null),
+    teamCollabEnabled: settings.teamCollabEnabled !== false,
     activeSessions: countActiveSessions(),
-    auditLog: listAuditLog(30),
+    auditLog: listAuditLog(50),
   });
+});
+
+app.patch('/api/dev/settings', requireDev, async (req, res) => {
+  const patch = {};
+  if (req.body?.teamCollabEnabled !== undefined) {
+    patch.teamCollabEnabled = Boolean(req.body.teamCollabEnabled);
+  }
+  const updated = await updateSettings(patch);
+  await appendAuditLog(req.user.username, 'settings_updated', `Admin Team Collaboration ${updated.teamCollabEnabled ? 'enabled' : 'disabled'}`);
+  res.json({ teamCollabEnabled: updated.teamCollabEnabled !== false, settings: updated });
 });
 
 app.post('/api/dev/users', requireDev, async (req, res) => {
   try {
     const created = await createUserAccount(req.body || {});
-    await appendAuditLog(req.user.username, 'account_created', `Created ${created.role} account "${created.username}"`);
+    await appendAuditLog(req.user.username, 'account_created', `Created ${created.role.toUpperCase()} account "${created.username}"`);
     res.status(201).json(created);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -252,10 +284,30 @@ app.patch('/api/dev/users/:id', requireDev, async (req, res) => {
     const details = [];
     if (req.body?.password) details.push('password reset');
     if (req.body?.active !== undefined) details.push(updated.active ? 'activated' : 'suspended');
-    if (req.body?.role) details.push(`role=${updated.role}`);
+    if (req.body?.role) details.push(`role=${updated.role.toUpperCase()}`);
+    if (req.body?.teamId !== undefined) details.push(`team=${findTeam(updated.teamId)?.name || 'none'}`);
     if (req.body?.permissions) details.push('permissions updated');
     if (req.body?.displayName) details.push('renamed');
     await appendAuditLog(req.user.username, 'account_updated', `${updated.username}: ${details.join(', ') || 'modified'}`);
+    res.json(updated);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/dev/users/:id/role', requireDev, async (req, res) => {
+  try {
+    const targetRole = String(req.body?.role || '').trim().toLowerCase();
+    if (!['user', 'admin', 'dev'].includes(targetRole)) {
+      return res.status(400).json({ error: 'Role must be user, admin, or dev.' });
+    }
+    const before = findUserById(req.params.id);
+    const updated = await updateUserAccount(req.params.id, { role: targetRole }, req.user.id);
+    await appendAuditLog(
+      req.user.username,
+      'role_changed',
+      `${updated.username}: ${(before?.role || 'user').toUpperCase()} -> ${updated.role.toUpperCase()}`
+    );
     res.json(updated);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -279,14 +331,140 @@ app.post('/api/dev/users/:id/impersonate', requireDev, async (req, res) => {
   if (!target) return res.status(404).json({ error: 'Account not found.' });
   if (target.active === false) return res.status(400).json({ error: 'Activate this account before opening it.' });
   const token = createSession(target.id, { impersonatedBy: req.user.id, loginPortal: 'impersonated' });
-  await appendAuditLog(req.user.username, 'impersonate', `Opened workspace as "${target.username}"`);
+  await appendAuditLog(req.user.username, 'impersonate', `Opened workspace as "${target.username}" (${target.role})`);
   res.json({ token, user: publicUser(target), impersonatedBy: req.user });
+});
+
+// Team Workspace & Admin Collaboration Endpoints
+app.get('/api/teams', requireAuth, (req, res) => {
+  const settings = getSettings();
+  res.json({
+    items: listTeams(req.user),
+    teamCollabEnabled: settings.teamCollabEnabled !== false,
+    directory: req.user.role === 'dev' || req.user.role === 'admin'
+      ? listUsers().map((u) => ({ id: u.id, username: u.username, displayName: u.displayName, role: u.role, teamId: u.teamId, active: u.active }))
+      : [],
+  });
+});
+
+app.post('/api/teams', requireAdminOrDev, async (req, res) => {
+  try {
+    const team = await createTeam({ ...(req.body || {}), leadId: req.body?.leadId || req.user.id });
+    if (req.user.role === 'admin' && !req.user.teamId) {
+      await assignUserToTeam(req.user.id, team.id, 'lead');
+    }
+    await appendAuditLog(req.user.username, 'team_created', `Created team "${team.name}"`);
+    res.status(201).json(team);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.patch('/api/teams/:id', requireAdminOrDev, async (req, res) => {
+  try {
+    if (req.user.role === 'admin' && req.user.teamId && req.user.teamId !== req.params.id) {
+      return res.status(403).json({ error: 'Admins can only edit their assigned team.' });
+    }
+    const updated = await updateTeam(req.params.id, req.body || {});
+    await appendAuditLog(req.user.username, 'team_updated', `Updated team "${updated.name}" (collab=${updated.collabMode ? 'ON' : 'OFF'})`);
+    res.json(updated);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete('/api/teams/:id', requireDev, async (req, res) => {
+  try {
+    const existing = findTeam(req.params.id);
+    await deleteTeam(req.params.id);
+    await appendAuditLog(req.user.username, 'team_deleted', `Deleted team "${existing?.name || req.params.id}"`);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/teams/:id/members', requireAdminOrDev, async (req, res) => {
+  try {
+    const targetId = String(req.body?.userId || '').trim();
+    const target = findUserById(targetId);
+    if (!target) return res.status(404).json({ error: 'Account not found.' });
+    if (req.user.role === 'admin' && target.role === 'dev') {
+      return res.status(403).json({ error: 'Admins cannot reassign Developer accounts.' });
+    }
+    if (req.user.role === 'admin' && req.user.teamId && req.user.teamId !== req.params.id) {
+      return res.status(403).json({ error: 'Admins can only manage members of their own team.' });
+    }
+    const teamRole = req.body?.teamRole === 'lead' ? 'lead' : 'member';
+    const updatedUser = await assignUserToTeam(targetId, req.params.id, teamRole);
+    const team = findTeam(req.params.id);
+    await appendAuditLog(req.user.username, 'team_member_added', `Added "${updatedUser.username}" to "${team?.name || req.params.id}"`);
+    res.json({ user: updatedUser, teams: listTeams(req.user) });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete('/api/teams/:id/members/:userId', requireAdminOrDev, async (req, res) => {
+  try {
+    const target = findUserById(req.params.userId);
+    if (!target) return res.status(404).json({ error: 'Account not found.' });
+    if (req.user.role === 'admin' && target.role === 'dev') {
+      return res.status(403).json({ error: 'Admins cannot remove Developer accounts.' });
+    }
+    if (req.user.role === 'admin' && req.user.teamId && req.user.teamId !== req.params.id) {
+      return res.status(403).json({ error: 'Admins can only manage members of their own team.' });
+    }
+    await assignUserToTeam(req.params.userId, '', 'member');
+    await appendAuditLog(req.user.username, 'team_member_removed', `Removed "${target.username}" from team`);
+    res.json({ ok: true, teams: listTeams(req.user) });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/teams/:id/notes', requireAdminOrDev, async (req, res) => {
+  try {
+    if (req.user.role === 'admin' && req.user.teamId && req.user.teamId !== req.params.id) {
+      return res.status(403).json({ error: 'Admins can only post notes inside their own team.' });
+    }
+    const note = await addTeamNote(req.params.id, req.user, req.body?.text, req.body?.pinned);
+    io.emit('team:note', { teamId: req.params.id, note });
+    res.status(201).json(note);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.patch('/api/teams/:id/notes/:noteId', requireAdminOrDev, async (req, res) => {
+  try {
+    if (req.user.role === 'admin' && req.user.teamId && req.user.teamId !== req.params.id) {
+      return res.status(403).json({ error: 'Admins can only update notes inside their own team.' });
+    }
+    const note = await updateTeamNote(req.params.id, req.params.noteId, req.body || {});
+    res.json(note);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete('/api/teams/:id/notes/:noteId', requireAdminOrDev, async (req, res) => {
+  try {
+    if (req.user.role === 'admin' && req.user.teamId && req.user.teamId !== req.params.id) {
+      return res.status(403).json({ error: 'Admins can only delete notes inside their own team.' });
+    }
+    await deleteTeamNote(req.params.id, req.params.noteId);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
 app.get('/api/bootstrap', requireAuth, (req, res) => {
   const mode = getMode();
   const dataset = getDataset(mode);
   const campaigns = listCampaigns();
+  const teams = listTeams(req.user);
   res.json({
     user: req.user,
     impersonatedBy: req.authSession?.impersonatedBy ? publicUser(findUserById(req.authSession.impersonatedBy)) : null,
@@ -299,6 +477,8 @@ app.get('/api/bootstrap', requireAuth, (req, res) => {
     templates: listTemplates(),
     campaigns,
     autoReplies: listAutoReplies(),
+    teams,
+    myTeam: teams.find((t) => t.id === req.user.teamId) || teams[0] || null,
   });
 });
 

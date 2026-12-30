@@ -81,7 +81,11 @@ public class MainActivity extends AppCompatActivity {
     public void updateModeBadge() {
         AuthManager.Account u = PulseWaApp.auth().getCurrentUser();
         boolean isDev = u != null && "dev".equals(u.role);
-        if (btnOpenDev != null) btnOpenDev.setVisibility(isDev ? View.VISIBLE : View.GONE);
+        boolean isAdmin = u != null && "admin".equals(u.role);
+        if (btnOpenDev != null) {
+            btnOpenDev.setVisibility((isDev || isAdmin) ? View.VISIBLE : View.GONE);
+            btnOpenDev.setText(isDev ? "Dev" : "Team");
+        }
         boolean live = PulseWaApp.repo().isLiveMode();
         tvModePill.setText(live ? "Live WA" : "Demo");
         tvModePill.setBackgroundResource(live ? R.drawable.bg_pill_live : R.drawable.bg_pill_demo);

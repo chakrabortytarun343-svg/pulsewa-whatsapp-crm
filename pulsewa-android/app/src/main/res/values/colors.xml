@@ -1,14 +1,17 @@
 <resources>
-    <color name="bg">#F4F6F4</color>
+    <color name="bg">#F6F7F5</color>
     <color name="surface">#FFFFFF</color>
-    <color name="surface_alt">#F8FAF8</color>
-    <color name="border">#E3E7E3</color>
-    <color name="ink">#111B21</color>
-    <color name="ink_2">#3B4A54</color>
-    <color name="muted">#667781</color>
-    <color name="accent">#008069</color>
-    <color name="accent_dark">#006653</color>
+    <color name="surface_alt">#F2F4F1</color>
+    <color name="border">#E4E8E5</color>
+    <color name="ink">#0F172A</color>
+    <color name="ink_2">#334155</color>
+    <color name="muted">#64748B</color>
+    <color name="accent">#0B6E5B</color>
+    <color name="accent_dark">#085848</color>
     <color name="accent_soft">#E6F4F0</color>
+    <color name="dev_ink">#F8FAFC</color>
+    <color name="dev_bg">#0F172A</color>
+    <color name="admin_soft">#E0F2EC</color>
     <color name="chat_bg">#EFEAE2</color>
     <color name="amber">#B45309</color>
     <color name="amber_soft">#FEF3C7</color>

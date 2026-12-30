@@ -3,7 +3,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {
   DEFAULT_USER_PERMISSIONS,
+  ADMIN_PERMISSIONS,
   DEV_PERMISSIONS,
+  defaultPermissionsForRole,
+  normalizeRole,
   hashPassword,
   publicUser,
 } from './auth.js';
@@ -414,9 +417,47 @@ function defaultAutoReplies() {
   ];
 }
 
+function defaultTeams() {
+  const now = new Date().toISOString();
+  return [
+    {
+      id: 'team_main',
+      name: 'Main Campus Team',
+      branch: 'HQ · BrightMinds',
+      description: 'Shared workspace for co-admins and teachers to manage admissions, parent chats, and fee reminders together.',
+      leadId: 'usr_dev_01',
+      collabMode: true,
+      sharedInbox: true,
+      sharedStudents: true,
+      createdAt: now,
+      notes: [
+        {
+          id: 'tnote_1',
+          author: 'Meera (Admin)',
+          authorRole: 'admin',
+          text: 'Shared fee reminders with Class 10 Maths batch. Please verify UPI screenshots before issuing receipts.',
+          pinned: true,
+          resolved: false,
+          createdAt: daysAgo(0, 9, 15),
+        },
+        {
+          id: 'tnote_2',
+          author: 'Developer Admin',
+          authorRole: 'dev',
+          text: 'Admin Team Collaboration Mode is enabled — all admins in this team can assign parent chats and share internal notes.',
+          pinned: false,
+          resolved: false,
+          createdAt: daysAgo(1, 16, 40),
+        },
+      ],
+    },
+  ];
+}
+
 function defaultUsers() {
   const now = new Date().toISOString();
   const userCreds = hashPassword('user123');
+  const adminCreds = hashPassword('admin123');
   const devCreds = hashPassword('dev123');
   return [
     {
@@ -424,24 +465,43 @@ function defaultUsers() {
       username: 'dev',
       displayName: 'Developer Admin',
       role: 'dev',
+      teamId: 'team_main',
+      teamRole: 'lead',
       passwordHash: devCreds.hash,
       salt: devCreds.salt,
       active: true,
       permissions: { ...DEV_PERMISSIONS },
-      notes: 'Full developer & account management access',
+      notes: 'Full developer & role management access',
+      createdAt: now,
+      lastLoginAt: null,
+    },
+    {
+      id: 'usr_admin_01',
+      username: 'admin',
+      displayName: 'Meera (Admin)',
+      role: 'admin',
+      teamId: 'team_main',
+      teamRole: 'lead',
+      passwordHash: adminCreds.hash,
+      salt: adminCreds.salt,
+      active: true,
+      permissions: { ...ADMIN_PERMISSIONS },
+      notes: 'Co-admin collaborating in Main Campus Team',
       createdAt: now,
       lastLoginAt: null,
     },
     {
       id: 'usr_agent_01',
       username: 'agent',
-      displayName: 'Aarav (Agent)',
+      displayName: 'Aarav (Teacher)',
       role: 'user',
+      teamId: 'team_main',
+      teamRole: 'member',
       passwordHash: userCreds.hash,
       salt: userCreds.salt,
       active: true,
       permissions: { ...DEFAULT_USER_PERMISSIONS },
-      notes: 'Standard sales team account',
+      notes: 'Standard teacher / agent account',
       createdAt: now,
       lastLoginAt: null,
     },
@@ -450,22 +510,24 @@ function defaultUsers() {
 
 function createInitialStore() {
   return {
-    version: 1,
+    version: 2,
     mode: 'demo',
     settings: {
-      workspaceName: 'PulseWA Sales CRM',
+      workspaceName: 'PulseWA Tuition CRM',
       defaultAgent: 'Aarav',
-      agents: ['Aarav', 'Neha', 'Kabir'],
+      agents: ['Aarav', 'Meera', 'Neha', 'Kabir'],
       defaultShareLink: 'https://shop.example/catalog-2026',
       safeDelayMs: 2500,
       autoReplyEnabled: true,
       autoReplyDelayMs: 1200,
+      teamCollabEnabled: true,
     },
     demo: createDemoDataset(),
     live: { chats: {} },
     templates: defaultTemplates(),
     campaigns: defaultCampaigns(),
     autoReplies: defaultAutoReplies(),
+    teams: defaultTeams(),
     users: defaultUsers(),
     auditLog: [],
   };
@@ -495,12 +557,20 @@ export async function initStore() {
     if (!state.templates) state.templates = defaultTemplates();
     if (!state.campaigns) state.campaigns = defaultCampaigns();
     if (!state.autoReplies) state.autoReplies = defaultAutoReplies();
+    if (!Array.isArray(state.teams) || !state.teams.length) state.teams = defaultTeams();
     if (!Array.isArray(state.users) || !state.users.length) state.users = defaultUsers();
     if (!Array.isArray(state.auditLog)) state.auditLog = [];
     if (!state.settings) state.settings = createInitialStore().settings;
     if (state.settings.autoReplyEnabled === undefined) state.settings.autoReplyEnabled = true;
     if (state.settings.autoReplyDelayMs === undefined) state.settings.autoReplyDelayMs = 1200;
+    if (state.settings.teamCollabEnabled === undefined) state.settings.teamCollabEnabled = true;
     if (!state.mode) state.mode = 'demo';
+    // Migrate legacy accounts missing teamId
+    const fallbackTeam = state.teams[0]?.id || '';
+    for (const u of state.users) {
+      if (u.teamId === undefined) u.teamId = fallbackTeam;
+      if (!u.teamRole) u.teamRole = u.role === 'dev' || u.role === 'admin' ? 'lead' : 'member';
+    }
   } catch {
     state = createInitialStore();
     await persist();
@@ -920,7 +990,7 @@ export async function recordUserLogin(userId) {
   return publicUser(u);
 }
 
-export async function createUserAccount({ username, displayName, password, role = 'user', permissions, notes = '' }) {
+export async function createUserAccount({ username, displayName, password, role = 'user', teamId = '', teamRole = 'member', permissions, notes = '' }) {
   const cleanUser = String(username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
   if (!cleanUser || cleanUser.length < 2) {
     throw new Error('Username must be at least 2 characters (letters, numbers, ., _, -).');
@@ -931,19 +1001,22 @@ export async function createUserAccount({ username, displayName, password, role 
   if (!password || String(password).length < 4) {
     throw new Error('Password must be at least 4 characters.');
   }
-  const normalizedRole = role === 'dev' ? 'dev' : 'user';
+  const normalizedRole = normalizeRole(role);
+  const validTeamId = teamId && findTeam(teamId) ? teamId : (state.teams?.[0]?.id || '');
   const creds = hashPassword(String(password));
   const account = {
     id: makeId('usr'),
     username: cleanUser,
     displayName: String(displayName || cleanUser).trim(),
     role: normalizedRole,
+    teamId: validTeamId,
+    teamRole: teamRole === 'lead' || normalizedRole !== 'user' ? 'lead' : 'member',
     passwordHash: creds.hash,
     salt: creds.salt,
     active: true,
     permissions: normalizedRole === 'dev'
       ? { ...DEV_PERMISSIONS }
-      : { ...DEFAULT_USER_PERMISSIONS, ...(permissions || {}) },
+      : { ...defaultPermissionsForRole(normalizedRole), ...(permissions || {}) },
     notes: String(notes || '').trim(),
     createdAt: new Date().toISOString(),
     lastLoginAt: null,
@@ -959,11 +1032,11 @@ export async function updateUserAccount(userId, patch = {}, actorId = null) {
   if (!u) throw new Error('Account not found.');
 
   // Guard: never remove the last active developer account
-  const nextRole = patch.role === 'dev' || patch.role === 'user' ? patch.role : u.role;
+  const nextRole = patch.role !== undefined ? normalizeRole(patch.role) : normalizeRole(u.role);
   const nextActive = patch.active !== undefined ? Boolean(patch.active) : u.active !== false;
-  if (u.role === 'dev' && (nextRole !== 'dev' || !nextActive)) {
+  if (normalizeRole(u.role) === 'dev' && (nextRole !== 'dev' || !nextActive)) {
     const otherActiveDevs = (state.users || []).filter(
-      (x) => x.id !== u.id && x.role === 'dev' && x.active !== false
+      (x) => x.id !== u.id && normalizeRole(x.role) === 'dev' && x.active !== false
     );
     if (!otherActiveDevs.length) {
       throw new Error('Cannot disable or demote the last active developer account.');
@@ -975,17 +1048,38 @@ export async function updateUserAccount(userId, patch = {}, actorId = null) {
 
   if (patch.displayName !== undefined) u.displayName = String(patch.displayName).trim() || u.username;
   if (patch.notes !== undefined) u.notes = String(patch.notes).trim();
+  if (patch.teamId !== undefined) {
+    u.teamId = patch.teamId && findTeam(patch.teamId) ? patch.teamId : '';
+  }
+  if (patch.teamRole === 'lead' || patch.teamRole === 'member') {
+    u.teamRole = patch.teamRole;
+  }
+  const prevRole = normalizeRole(u.role);
   u.role = nextRole;
   u.active = nextActive;
 
   if (u.role === 'dev') {
     u.permissions = { ...DEV_PERMISSIONS };
+    u.teamRole = 'lead';
+  } else if (u.role === 'admin') {
+    const base = prevRole === 'admin' ? (u.permissions || {}) : ADMIN_PERMISSIONS;
+    u.permissions = {
+      ...ADMIN_PERMISSIONS,
+      ...base,
+      ...(patch.permissions && typeof patch.permissions === 'object' ? patch.permissions : {}),
+      canManageTeam: true,
+    };
+    if (prevRole === 'user') u.teamRole = 'lead';
   } else if (patch.permissions && typeof patch.permissions === 'object') {
     u.permissions = {
       ...DEFAULT_USER_PERMISSIONS,
       ...(u.permissions || {}),
       ...patch.permissions,
+      canManageTeam: false,
     };
+  } else if (prevRole !== 'user') {
+    u.permissions = { ...DEFAULT_USER_PERMISSIONS, canManageTeam: false };
+    u.teamRole = 'member';
   }
 
   if (patch.password !== undefined && String(patch.password).length > 0) {
@@ -1007,13 +1101,159 @@ export async function deleteUserAccount(userId, actorId = null) {
   if (u.id === actorId) {
     throw new Error('You cannot delete your own currently signed-in account.');
   }
-  if (u.role === 'dev') {
-    const otherDevs = (state.users || []).filter((x) => x.id !== u.id && x.role === 'dev' && x.active !== false);
+  if (normalizeRole(u.role) === 'dev') {
+    const otherDevs = (state.users || []).filter((x) => x.id !== u.id && normalizeRole(x.role) === 'dev' && x.active !== false);
     if (!otherDevs.length) {
       throw new Error('Cannot delete the last active developer account.');
     }
   }
   state.users = state.users.filter((x) => x.id !== userId);
+  await persist();
+  return true;
+}
+
+// Team Workspace & Admin Collaboration Helpers
+export function findTeam(teamId) {
+  if (!teamId) return null;
+  return (state.teams || []).find((t) => t.id === teamId) || null;
+}
+
+function hydrateTeam(team) {
+  const members = (state.users || [])
+    .filter((u) => u.teamId === team.id)
+    .map(publicUser);
+  const adminsCount = members.filter((m) => m.role === 'admin' || m.role === 'dev').length;
+  return {
+    id: team.id,
+    name: team.name,
+    branch: team.branch || '',
+    description: team.description || '',
+    leadId: team.leadId || '',
+    collabMode: team.collabMode !== false,
+    sharedInbox: team.sharedInbox !== false,
+    sharedStudents: team.sharedStudents !== false,
+    createdAt: team.createdAt || null,
+    memberCount: members.length,
+    adminsCount,
+    members,
+    notes: Array.isArray(team.notes) ? team.notes : [],
+  };
+}
+
+export function listTeams(forUser = null) {
+  const all = state.teams || [];
+  if (!forUser || normalizeRole(forUser.role) === 'dev') {
+    return all.map(hydrateTeam);
+  }
+  // Admins and users see their own team (or all collaborative teams if none assigned)
+  const own = forUser.teamId ? all.filter((t) => t.id === forUser.teamId) : [];
+  if (own.length) return own.map(hydrateTeam);
+  return all.slice(0, 1).map(hydrateTeam);
+}
+
+export async function createTeam({ name, branch = '', description = '', leadId = '', collabMode = true, sharedInbox = true, sharedStudents = true }) {
+  const cleanName = String(name || '').trim();
+  if (!cleanName) throw new Error('Team name is required.');
+  if (!Array.isArray(state.teams)) state.teams = [];
+  const team = {
+    id: makeId('team'),
+    name: cleanName,
+    branch: String(branch || '').trim(),
+    description: String(description || '').trim(),
+    leadId: leadId || '',
+    collabMode: collabMode !== false,
+    sharedInbox: sharedInbox !== false,
+    sharedStudents: sharedStudents !== false,
+    createdAt: new Date().toISOString(),
+    notes: [],
+  };
+  state.teams.push(team);
+  await persist();
+  return hydrateTeam(team);
+}
+
+export async function updateTeam(teamId, patch = {}) {
+  const team = findTeam(teamId);
+  if (!team) throw new Error('Team not found.');
+  if (patch.name !== undefined) {
+    const clean = String(patch.name).trim();
+    if (!clean) throw new Error('Team name cannot be empty.');
+    team.name = clean;
+  }
+  if (patch.branch !== undefined) team.branch = String(patch.branch).trim();
+  if (patch.description !== undefined) team.description = String(patch.description).trim();
+  if (patch.leadId !== undefined) team.leadId = String(patch.leadId || '');
+  if (patch.collabMode !== undefined) team.collabMode = Boolean(patch.collabMode);
+  if (patch.sharedInbox !== undefined) team.sharedInbox = Boolean(patch.sharedInbox);
+  if (patch.sharedStudents !== undefined) team.sharedStudents = Boolean(patch.sharedStudents);
+  await persist();
+  return hydrateTeam(team);
+}
+
+export async function deleteTeam(teamId) {
+  const team = findTeam(teamId);
+  if (!team) throw new Error('Team not found.');
+  if ((state.teams || []).length <= 1) {
+    throw new Error('Keep at least one active team workspace.');
+  }
+  state.teams = state.teams.filter((t) => t.id !== teamId);
+  const fallbackId = state.teams[0]?.id || '';
+  for (const u of state.users || []) {
+    if (u.teamId === teamId) u.teamId = fallbackId;
+  }
+  await persist();
+  return true;
+}
+
+export async function assignUserToTeam(userId, teamId, teamRole = null) {
+  const u = findUserById(userId);
+  if (!u) throw new Error('Account not found.');
+  if (teamId && !findTeam(teamId)) throw new Error('Team not found.');
+  u.teamId = teamId || '';
+  if (teamRole === 'lead' || teamRole === 'member') {
+    u.teamRole = teamRole;
+  }
+  await persist();
+  return publicUser(u);
+}
+
+export async function addTeamNote(teamId, authorUser, text, pinned = false) {
+  const team = findTeam(teamId);
+  if (!team) throw new Error('Team not found.');
+  const clean = String(text || '').trim();
+  if (!clean) throw new Error('Note text cannot be empty.');
+  if (!Array.isArray(team.notes)) team.notes = [];
+  const note = {
+    id: makeId('tnote'),
+    author: authorUser?.displayName || authorUser?.username || 'Admin',
+    authorRole: normalizeRole(authorUser?.role || 'admin'),
+    text: clean,
+    pinned: Boolean(pinned),
+    resolved: false,
+    createdAt: new Date().toISOString(),
+  };
+  team.notes.unshift(note);
+  if (team.notes.length > 80) team.notes = team.notes.slice(0, 80);
+  await persist();
+  return note;
+}
+
+export async function updateTeamNote(teamId, noteId, patch = {}) {
+  const team = findTeam(teamId);
+  if (!team) throw new Error('Team not found.');
+  const note = (team.notes || []).find((n) => n.id === noteId);
+  if (!note) throw new Error('Team note not found.');
+  if (patch.pinned !== undefined) note.pinned = Boolean(patch.pinned);
+  if (patch.resolved !== undefined) note.resolved = Boolean(patch.resolved);
+  if (patch.text !== undefined && String(patch.text).trim()) note.text = String(patch.text).trim();
+  await persist();
+  return note;
+}
+
+export async function deleteTeamNote(teamId, noteId) {
+  const team = findTeam(teamId);
+  if (!team) throw new Error('Team not found.');
+  team.notes = (team.notes || []).filter((n) => n.id !== noteId);
   await persist();
   return true;
 }

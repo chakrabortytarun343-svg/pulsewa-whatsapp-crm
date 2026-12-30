@@ -6,9 +6,10 @@
     android:background="@color/bg"
     android:orientation="vertical">
 
+    <!-- Top Header -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="58dp"
         android:background="@color/surface"
         android:elevation="1dp"
         android:gravity="center_vertical"
@@ -31,11 +32,12 @@
             android:orientation="vertical"
             android:paddingHorizontal="6dp">
             <TextView
+                android:id="@+id/tvDevTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Developer Console"
                 android:textColor="@color/ink"
-                android:textSize="16sp"
+                android:textSize="16.5sp"
                 android:textStyle="bold" />
             <TextView
                 android:id="@+id/tvDevSummary"
@@ -60,6 +62,49 @@
 
     <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border" />
 
+    <!-- Segmented Console Tabs -->
+    <LinearLayout
+        android:id="@+id/devTabBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/surface"
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="8dp">
+
+        <Button
+            android:id="@+id/btnTabDevAccounts"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_weight="1"
+            android:text="Accounts"
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnTabDevTeams"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_weight="1"
+            android:text="Teams"
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnTabDevAudit"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_weight="1"
+            android:text="Audit"
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border" />
+
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -67,9 +112,69 @@
         android:padding="14dp">
 
         <LinearLayout
-            android:id="@+id/devAccountsList"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical" />
+            android:orientation="vertical">
+
+            <!-- Role Filters (Accounts Tab) -->
+            <HorizontalScrollView
+                android:id="@+id/devRoleFilterBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:scrollbars="none">
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+                    <Button android:id="@+id/chipFilterAll" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="6dp" android:insetTop="0dp" android:insetBottom="0dp" android:minWidth="0dp" android:paddingHorizontal="12dp" android:text="All" android:textSize="11.5sp" />
+                    <Button android:id="@+id/chipFilterAdmin" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="6dp" android:insetTop="0dp" android:insetBottom="0dp" android:minWidth="0dp" android:paddingHorizontal="12dp" android:text="Admins" android:textSize="11.5sp" />
+                    <Button android:id="@+id/chipFilterUser" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="6dp" android:insetTop="0dp" android:insetBottom="0dp" android:minWidth="0dp" android:paddingHorizontal="12dp" android:text="Teachers" android:textSize="11.5sp" />
+                    <Button android:id="@+id/chipFilterDev" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="34dp" android:insetTop="0dp" android:insetBottom="0dp" android:minWidth="0dp" android:paddingHorizontal="12dp" android:text="Devs" android:textSize="11.5sp" />
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <!-- Global Team Collaboration Toggle (Teams Tab) -->
+            <LinearLayout
+                android:id="@+id/devCollabToggleCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/bg_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp"
+                android:visibility="gone">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Admin Team Collaboration Mode"
+                        android:textColor="@color/ink"
+                        android:textSize="13.5sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Allow co-admins to share inbox, students &amp; notes"
+                        android:textColor="@color/muted"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/swGlobalTeamCollab"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/devAccountsList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
     </ScrollView>
 </LinearLayout>

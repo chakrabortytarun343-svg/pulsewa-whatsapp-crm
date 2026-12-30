@@ -29,6 +29,7 @@
       </div>
 
       <nav class="nav" aria-label="Main navigation">
+        <div class="nav-group-label">Workspace</div>
         <button class="nav-item active" data-view="dashboard" id="nav-dashboard">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
           <span>Dashboard</span>
@@ -38,10 +39,16 @@
           <span>Inbox</span>
           <span class="nav-badge hidden" id="unreadBadge">0</span>
         </button>
+        <button class="nav-item" data-view="tuition" id="nav-tuition">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 3 3 6 3s6-1 6-3v-5"/></svg>
+          <span>Tuition Hub</span>
+        </button>
         <button class="nav-item" data-view="pipeline" id="nav-pipeline">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           <span>Pipeline</span>
         </button>
+
+        <div class="nav-group-label">Automation</div>
         <button class="nav-item" data-view="sharing" id="nav-sharing">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4 20-7z"/></svg>
           <span>Share &amp; Templates</span>
@@ -53,6 +60,12 @@
         <button class="nav-item" data-view="connect" id="nav-connect">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M17 17h4v4h-4z"/><path d="M14 21h.01"/><path d="M21 14h.01"/></svg>
           <span>WhatsApp Login</span>
+        </button>
+
+        <div class="nav-group-label hidden" id="navAdminLabel">Administration</div>
+        <button class="nav-item hidden" data-view="teams" id="nav-teams">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Team Workspace</span>
         </button>
         <button class="nav-item hidden" data-view="dev" id="nav-dev">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
@@ -696,26 +709,79 @@
           </div>
         </section>
 
+        <!-- View: Team Workspace (Admins & Developers working together) -->
+        <section class="view" id="view-teams">
+          <div class="collab-banner" id="teamCollabBanner">
+            <div>
+              <div class="collab-banner-title">Admin Team Collaboration</div>
+              <div class="collab-banner-sub" id="teamCollabSub">Admins in the same team share parent conversations, student records, and internal handoff notes.</div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="createTeamBtn">+ New Team</button>
+          </div>
+          <div id="teamsWorkspaceContainer" class="team-grid"></div>
+        </section>
+
         <!-- View: Developer Console -->
         <section class="view" id="view-dev">
           <div class="kpi-grid" id="devKpiGrid"></div>
-          <div class="share-grid">
+
+          <div class="panel dev-toolbar-panel">
+            <div class="dev-toolbar">
+              <div class="segmented" id="devSubTabs">
+                <button type="button" class="active" data-devtab="accounts">Accounts</button>
+                <button type="button" data-devtab="teams">Teams</button>
+                <button type="button" data-devtab="audit">Audit Log</button>
+              </div>
+              <div class="dev-toolbar-right">
+                <label class="toggle-inline" title="Enable admins working together in teams">
+                  <input type="checkbox" id="globalCollabToggle" checked />
+                  <span>Admin Team Mode</span>
+                </label>
+                <button class="btn btn-primary btn-sm" id="addAccountBtn">+ Add Account</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="devTab-accounts">
             <div class="panel">
               <div class="panel-head">
                 <div>
-                  <h2>Manage Accounts</h2>
-                  <p class="panel-sub">Create, edit, suspend, reset passwords, and control permissions for normal accounts</p>
+                  <h2>Accounts &amp; Roles</h2>
+                  <p class="panel-sub">Promote accounts to Admin, assign teams, suspend access, or reset passwords</p>
                 </div>
-                <button class="btn btn-primary btn-sm" id="addAccountBtn">+ Add Account</button>
+                <div class="dev-filters">
+                  <input type="search" id="devSearchInput" class="search-sm" placeholder="Search name or @username..." />
+                  <div class="chip-row" id="devRoleFilters">
+                    <button type="button" class="filter-chip active" data-rfilter="all">All</button>
+                    <button type="button" class="filter-chip" data-rfilter="admin">Admins</button>
+                    <button type="button" class="filter-chip" data-rfilter="user">Teachers</button>
+                    <button type="button" class="filter-chip" data-rfilter="dev">Devs</button>
+                  </div>
+                </div>
               </div>
               <div id="devUsersList" class="ar-list"></div>
             </div>
+          </div>
 
+          <div id="devTab-teams" class="hidden">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Teams &amp; Admin Collaboration</h2>
+                  <p class="panel-sub">Group admins and teachers into shared workspaces with internal handoff notes</p>
+                </div>
+                <button class="btn btn-primary btn-sm" id="devCreateTeamBtn">+ New Team</button>
+              </div>
+              <div id="devTeamsContainer" class="team-grid"></div>
+            </div>
+          </div>
+
+          <div id="devTab-audit" class="hidden">
             <div class="panel">
               <div class="panel-head">
                 <div>
                   <h2>Activity &amp; Audit Log</h2>
-                  <p class="panel-sub">Recent sign-ins &amp; developer changes</p>
+                  <p class="panel-sub">Role promotions, team updates, sign-ins, and developer actions</p>
                 </div>
               </div>
               <div id="devAuditList" class="campaign-list"></div>
@@ -726,7 +792,7 @@
     </div>
   </div>
 
-  <!-- Login Window Overlay (User Login & Developer Login Windows) -->
+  <!-- Login Window Overlay (Teacher/Admin Login & Developer Login Windows) -->
   <div class="auth-overlay" id="authOverlay">
     <div class="auth-card" id="authCard">
       <div class="auth-brand">
@@ -737,35 +803,35 @@
           </svg>
         </div>
         <div>
-          <div class="brand-name">PulseWA CRM</div>
-          <div class="brand-sub" id="authPortalSubtitle">Sign in to manage WhatsApp conversations</div>
+          <div class="brand-name">PulseWA</div>
+          <div class="brand-sub" id="authPortalSubtitle">Tuition &amp; WhatsApp Workspace</div>
         </div>
       </div>
 
       <div class="auth-tabs" role="tablist">
-        <button type="button" class="auth-tab active" id="tabUserLogin" role="tab" aria-selected="true">Account Login</button>
-        <button type="button" class="auth-tab dev" id="tabDevLogin" role="tab" aria-selected="false">Developer Login</button>
+        <button type="button" class="auth-tab active" id="tabUserLogin" role="tab" aria-selected="true">Teacher / Admin</button>
+        <button type="button" class="auth-tab dev" id="tabDevLogin" role="tab" aria-selected="false">Developer</button>
       </div>
 
-      <!-- User Login Window -->
+      <!-- User / Admin Login Window -->
       <form id="userLoginForm" class="form-stack">
         <label class="field">
           <span>Username</span>
-          <input type="text" id="loginUsername" autocomplete="username" required placeholder="agent" />
+          <input type="text" id="loginUsername" autocomplete="username" required placeholder="admin or agent" />
         </label>
         <label class="field">
           <span>Password</span>
           <input type="password" id="loginPassword" autocomplete="current-password" required placeholder="••••••••" />
         </label>
         <p class="error-banner hidden" id="userLoginError"></p>
-        <button type="submit" class="btn btn-primary auth-submit">Sign In to CRM</button>
-        <div class="auth-hint">Default account: <code>agent</code> / <code>user123</code></div>
+        <button type="submit" class="btn btn-primary auth-submit">Sign In to Workspace</button>
+        <div class="auth-hint">Admin: <code>admin</code> / <code>admin123</code> &nbsp;·&nbsp; Teacher: <code>agent</code> / <code>user123</code></div>
       </form>
 
       <!-- Developer Login Window -->
       <form id="devLoginForm" class="form-stack hidden">
         <div class="dev-portal-banner">
-          Developer Portal — create, edit, suspend, reset passwords, and inspect normal CRM accounts.
+          Developer Portal — promote accounts to Admin, manage Teams, permissions, and audit history.
         </div>
         <label class="field">
           <span>Developer Username</span>
@@ -777,7 +843,7 @@
         </label>
         <p class="error-banner hidden" id="devLoginError"></p>
         <button type="submit" class="btn auth-submit dev-submit">Sign In as Developer</button>
-        <div class="auth-hint">Default developer: <code>dev</code> / <code>dev123</code></div>
+        <div class="auth-hint">Developer: <code>dev</code> / <code>dev123</code></div>
       </form>
     </div>
   </div>
@@ -794,40 +860,86 @@
         <div class="form-row-2">
           <label class="field">
             <span>Username</span>
-            <input type="text" name="username" id="accUsernameInput" required placeholder="neha.sales" />
+            <input type="text" name="username" id="accUsernameInput" required placeholder="neha.admin" />
           </label>
           <label class="field">
             <span>Account Role</span>
             <select name="role" id="accRoleSelect">
-              <option value="user">Normal Account (User)</option>
-              <option value="dev">Developer Account</option>
+              <option value="user">Teacher / Staff (User)</option>
+              <option value="admin">Admin (Co-Owner / Team Lead)</option>
+              <option value="dev">Developer (Full Control)</option>
             </select>
           </label>
         </div>
-        <label class="field">
-          <span>Display Name</span>
-          <input type="text" name="displayName" required placeholder="Neha Verma" />
-        </label>
+        <div class="form-row-2">
+          <label class="field">
+            <span>Display Name</span>
+            <input type="text" name="displayName" required placeholder="Neha Verma" />
+          </label>
+          <label class="field">
+            <span>Assigned Team</span>
+            <select name="teamId" id="accTeamSelect"></select>
+          </label>
+        </div>
         <label class="field">
           <span id="accPasswordLabel">Password</span>
           <input type="password" name="password" id="accPasswordInput" placeholder="Minimum 4 characters" />
         </label>
         <label class="field">
           <span>Notes (internal)</span>
-          <input type="text" name="notes" placeholder="e.g., Afternoon support shift" />
+          <input type="text" name="notes" placeholder="e.g., Morning batch coordinator" />
         </label>
         <div class="field" id="accPermsBox">
-          <span>Normal Account Permissions</span>
+          <span>Feature Permissions</span>
           <div class="perm-grid">
             <label><input type="checkbox" name="canManageAutoReplies" checked /> Auto-Replies</label>
             <label><input type="checkbox" name="canBroadcast" checked /> Share / Broadcast</label>
-            <label><input type="checkbox" name="canExport" checked /> Export CSV / JSON</label>
+            <label><input type="checkbox" name="canExport" checked /> Export CSV / PDF</label>
             <label><input type="checkbox" name="canConnectWA" checked /> WhatsApp QR Login</label>
           </div>
         </div>
         <div class="form-actions">
           <button type="button" class="btn btn-ghost" data-close="accountModal">Cancel</button>
           <button type="submit" class="btn btn-primary">Save Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Team Editor -->
+  <div class="modal-backdrop hidden" id="teamModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="teamModalTitle">Create Team</h3>
+        <button class="icon-btn" data-close="teamModal">&times;</button>
+      </div>
+      <form id="teamForm" class="form-stack">
+        <input type="hidden" name="id" />
+        <div class="form-row-2">
+          <label class="field">
+            <span>Team Name</span>
+            <input type="text" name="name" required placeholder="North Campus Admins" />
+          </label>
+          <label class="field">
+            <span>Branch / Campus</span>
+            <input type="text" name="branch" placeholder="Andheri West" />
+          </label>
+        </div>
+        <label class="field">
+          <span>Description</span>
+          <input type="text" name="description" placeholder="Co-admins handling admissions & fee follow-ups" />
+        </label>
+        <div class="field">
+          <span>Team Collaboration Options</span>
+          <div class="perm-grid">
+            <label><input type="checkbox" name="collabMode" checked /> Enable Admin Team Mode</label>
+            <label><input type="checkbox" name="sharedInbox" checked /> Shared WhatsApp Inbox</label>
+            <label><input type="checkbox" name="sharedStudents" checked /> Shared Students &amp; Fees</label>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close="teamModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Team</button>
         </div>
       </form>
     </div>

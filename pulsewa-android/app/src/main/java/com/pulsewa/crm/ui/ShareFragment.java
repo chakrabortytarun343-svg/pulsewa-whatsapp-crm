@@ -72,8 +72,8 @@ public class ShareFragment extends Fragment {
         });
 
         com.pulsewa.crm.data.AuthManager.Account curUser = PulseWaApp.auth().getCurrentUser();
-        boolean canAr = curUser == null || "dev".equals(curUser.role) || curUser.canAutoReply;
-        boolean canBr = curUser == null || "dev".equals(curUser.role) || curUser.canBroadcast;
+        boolean canAr = curUser == null || "dev".equals(curUser.role) || "admin".equals(curUser.role) || curUser.canAutoReply;
+        boolean canBr = curUser == null || "dev".equals(curUser.role) || "admin".equals(curUser.role) || curUser.canBroadcast;
 
         View btnAddAr = v.findViewById(R.id.btnAddAutoReply);
         btnAddAr.setEnabled(canAr);

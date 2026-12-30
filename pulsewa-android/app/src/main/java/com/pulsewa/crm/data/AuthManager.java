@@ -11,14 +11,19 @@ import org.json.JSONObject;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
 public class AuthManager {
     private static final String PREFS = "pulsewa_auth_prefs";
-    private static final String KEY_USERS = "users_v1";
+    private static final String KEY_USERS = "users_v2";
+    private static final String KEY_TEAMS = "teams_v1";
+    private static final String KEY_AUDIT = "audit_v1";
+    private static final String KEY_COLLAB_GLOBAL = "team_collab_enabled";
     private static final String KEY_CURRENT_USER = "current_user_id";
     private static final String KEY_CURRENT_TOKEN = "current_server_token";
 
@@ -26,7 +31,8 @@ public class AuthManager {
         public String id;
         public String username;
         public String displayName;
-        public String role; // "user" | "dev"
+        public String role; // "user" | "admin" | "dev"
+        public String teamId = "";
         public String salt;
         public String passwordHash;
         public boolean active = true;
@@ -37,12 +43,54 @@ public class AuthManager {
         public String notes = "";
     }
 
+    public static class TeamNote {
+        public String id;
+        public String author;
+        public String authorRole;
+        public String text;
+        public boolean pinned;
+        public boolean resolved;
+        public String createdAt;
+    }
+
+    public static class Team {
+        public String id;
+        public String name;
+        public String branch = "";
+        public String description = "";
+        public boolean collabMode = true;
+        public boolean sharedInbox = true;
+        public boolean sharedStudents = true;
+        public List<TeamNote> notes = new ArrayList<>();
+    }
+
+    public static class AuditEntry {
+        public String actor;
+        public String action;
+        public String detail;
+        public String createdAt;
+    }
+
     private final SharedPreferences prefs;
     private final List<Account> accounts = new ArrayList<>();
+    private final List<Team> teams = new ArrayList<>();
+    private final List<AuditEntry> auditLog = new ArrayList<>();
 
     public AuthManager(Context context) {
         this.prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         load();
+    }
+
+    public static String normalizeRole(String role) {
+        if (role == null) return "user";
+        String r = role.trim().toLowerCase(Locale.ROOT);
+        if ("dev".equals(r) || "developer".equals(r)) return "dev";
+        if ("admin".equals(r) || "administrator".equals(r)) return "admin";
+        return "user";
+    }
+
+    private static String nowLabel() {
+        return new SimpleDateFormat("dd MMM, hh:mm a", Locale.US).format(new Date());
     }
 
     private static String makeSalt() {
@@ -61,6 +109,30 @@ public class AuthManager {
         }
     }
 
+    private void seedDefaultTeams() {
+        teams.clear();
+        Team main = new Team();
+        main.id = "team_main";
+        main.name = "Main Campus Team";
+        main.branch = "HQ · BrightMinds";
+        main.description = "Shared workspace for co-admins & teachers handling admissions and parent chats.";
+        main.collabMode = true;
+        main.sharedInbox = true;
+        main.sharedStudents = true;
+
+        TeamNote n1 = new TeamNote();
+        n1.id = "tnote_1";
+        n1.author = "Meera (Admin)";
+        n1.authorRole = "admin";
+        n1.text = "Shared fee reminders with Class 10 Maths. Verify UPI screenshots before issuing receipts.";
+        n1.pinned = true;
+        n1.resolved = false;
+        n1.createdAt = nowLabel();
+        main.notes.add(n1);
+        teams.add(main);
+        saveTeams();
+    }
+
     private void seedDefaults() {
         accounts.clear();
         Account dev = new Account();
@@ -68,52 +140,144 @@ public class AuthManager {
         dev.username = "dev";
         dev.displayName = "Developer Admin";
         dev.role = "dev";
+        dev.teamId = "team_main";
         dev.salt = makeSalt();
         dev.passwordHash = hashPassword("dev123", dev.salt);
-        dev.notes = "Default developer account";
+        dev.notes = "Full developer & role management access";
         accounts.add(dev);
+
+        Account admin = new Account();
+        admin.id = "usr_admin_01";
+        admin.username = "admin";
+        admin.displayName = "Meera (Admin)";
+        admin.role = "admin";
+        admin.teamId = "team_main";
+        admin.salt = makeSalt();
+        admin.passwordHash = hashPassword("admin123", admin.salt);
+        admin.notes = "Co-admin collaborating in Main Campus Team";
+        accounts.add(admin);
 
         Account agent = new Account();
         agent.id = "usr_agent_01";
         agent.username = "agent";
-        agent.displayName = "Aarav (Agent)";
+        agent.displayName = "Aarav (Teacher)";
         agent.role = "user";
+        agent.teamId = "team_main";
         agent.salt = makeSalt();
         agent.passwordHash = hashPassword("user123", agent.salt);
-        agent.notes = "Default normal sales account";
+        agent.notes = "Standard teacher account";
         accounts.add(agent);
         save();
     }
 
     private void load() {
+        teams.clear();
+        String rawTeams = prefs.getString(KEY_TEAMS, null);
+        if (rawTeams == null) {
+            seedDefaultTeams();
+        } else {
+            try {
+                JSONArray arr = new JSONArray(rawTeams);
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.getJSONObject(i);
+                    Team t = new Team();
+                    t.id = o.optString("id");
+                    t.name = o.optString("name", "Team");
+                    t.branch = o.optString("branch", "");
+                    t.description = o.optString("description", "");
+                    t.collabMode = o.optBoolean("collabMode", true);
+                    t.sharedInbox = o.optBoolean("sharedInbox", true);
+                    t.sharedStudents = o.optBoolean("sharedStudents", true);
+                    JSONArray na = o.optJSONArray("notes");
+                    if (na != null) {
+                        for (int j = 0; j < na.length(); j++) {
+                            JSONObject no = na.getJSONObject(j);
+                            TeamNote n = new TeamNote();
+                            n.id = no.optString("id");
+                            n.author = no.optString("author", "Admin");
+                            n.authorRole = normalizeRole(no.optString("authorRole", "admin"));
+                            n.text = no.optString("text", "");
+                            n.pinned = no.optBoolean("pinned", false);
+                            n.resolved = no.optBoolean("resolved", false);
+                            n.createdAt = no.optString("createdAt", "");
+                            t.notes.add(n);
+                        }
+                    }
+                    teams.add(t);
+                }
+                if (teams.isEmpty()) seedDefaultTeams();
+            } catch (JSONException e) {
+                seedDefaultTeams();
+            }
+        }
+
         accounts.clear();
         String raw = prefs.getString(KEY_USERS, null);
         if (raw == null) {
-            seedDefaults();
-            return;
+            // Migrate legacy v1 users if present
+            raw = prefs.getString("users_v1", null);
         }
-        try {
-            JSONArray arr = new JSONArray(raw);
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject o = arr.getJSONObject(i);
-                Account a = new Account();
-                a.id = o.optString("id");
-                a.username = o.optString("username");
-                a.displayName = o.optString("displayName", a.username);
-                a.role = "dev".equals(o.optString("role")) ? "dev" : "user";
-                a.salt = o.optString("salt");
-                a.passwordHash = o.optString("passwordHash");
-                a.active = o.optBoolean("active", true);
-                a.canAutoReply = o.optBoolean("canAutoReply", true);
-                a.canBroadcast = o.optBoolean("canBroadcast", true);
-                a.canExport = o.optBoolean("canExport", true);
-                a.canConnectWA = o.optBoolean("canConnectWA", true);
-                a.notes = o.optString("notes", "");
-                accounts.add(a);
-            }
-            if (accounts.isEmpty()) seedDefaults();
-        } catch (JSONException e) {
+        if (raw == null) {
             seedDefaults();
+        } else {
+            try {
+                JSONArray arr = new JSONArray(raw);
+                String fallbackTeam = teams.isEmpty() ? "" : teams.get(0).id;
+                boolean hasAdmin = false;
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.getJSONObject(i);
+                    Account a = new Account();
+                    a.id = o.optString("id");
+                    a.username = o.optString("username");
+                    a.displayName = o.optString("displayName", a.username);
+                    a.role = normalizeRole(o.optString("role", "user"));
+                    if ("admin".equals(a.role)) hasAdmin = true;
+                    a.teamId = o.optString("teamId", fallbackTeam);
+                    a.salt = o.optString("salt");
+                    a.passwordHash = o.optString("passwordHash");
+                    a.active = o.optBoolean("active", true);
+                    a.canAutoReply = o.optBoolean("canAutoReply", true);
+                    a.canBroadcast = o.optBoolean("canBroadcast", true);
+                    a.canExport = o.optBoolean("canExport", true);
+                    a.canConnectWA = o.optBoolean("canConnectWA", true);
+                    a.notes = o.optString("notes", "");
+                    accounts.add(a);
+                }
+                if (accounts.isEmpty()) {
+                    seedDefaults();
+                } else if (!hasAdmin && findByUsername("admin") == null) {
+                    Account admin = new Account();
+                    admin.id = "usr_admin_01";
+                    admin.username = "admin";
+                    admin.displayName = "Meera (Admin)";
+                    admin.role = "admin";
+                    admin.teamId = fallbackTeam;
+                    admin.salt = makeSalt();
+                    admin.passwordHash = hashPassword("admin123", admin.salt);
+                    admin.notes = "Co-admin collaborating in Main Campus Team";
+                    accounts.add(Math.min(1, accounts.size()), admin);
+                    save();
+                }
+            } catch (JSONException e) {
+                seedDefaults();
+            }
+        }
+
+        auditLog.clear();
+        String rawAudit = prefs.getString(KEY_AUDIT, null);
+        if (rawAudit != null) {
+            try {
+                JSONArray arr = new JSONArray(rawAudit);
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.getJSONObject(i);
+                    AuditEntry e = new AuditEntry();
+                    e.actor = o.optString("actor", "system");
+                    e.action = o.optString("action", "update");
+                    e.detail = o.optString("detail", "");
+                    e.createdAt = o.optString("createdAt", "");
+                    auditLog.add(e);
+                }
+            } catch (JSONException ignored) {}
         }
     }
 
@@ -126,6 +290,7 @@ public class AuthManager {
                 o.put("username", a.username);
                 o.put("displayName", a.displayName);
                 o.put("role", a.role);
+                o.put("teamId", a.teamId == null ? "" : a.teamId);
                 o.put("salt", a.salt);
                 o.put("passwordHash", a.passwordHash);
                 o.put("active", a.active);
@@ -140,8 +305,99 @@ public class AuthManager {
         prefs.edit().putString(KEY_USERS, arr.toString()).apply();
     }
 
+    private void saveTeams() {
+        JSONArray arr = new JSONArray();
+        for (Team t : teams) {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("id", t.id);
+                o.put("name", t.name);
+                o.put("branch", t.branch);
+                o.put("description", t.description);
+                o.put("collabMode", t.collabMode);
+                o.put("sharedInbox", t.sharedInbox);
+                o.put("sharedStudents", t.sharedStudents);
+                JSONArray na = new JSONArray();
+                for (TeamNote n : t.notes) {
+                    JSONObject no = new JSONObject();
+                    no.put("id", n.id);
+                    no.put("author", n.author);
+                    no.put("authorRole", n.authorRole);
+                    no.put("text", n.text);
+                    no.put("pinned", n.pinned);
+                    no.put("resolved", n.resolved);
+                    no.put("createdAt", n.createdAt);
+                    na.put(no);
+                }
+                o.put("notes", na);
+                arr.put(o);
+            } catch (JSONException ignored) {}
+        }
+        prefs.edit().putString(KEY_TEAMS, arr.toString()).apply();
+    }
+
+    public void addAudit(String actor, String action, String detail) {
+        AuditEntry e = new AuditEntry();
+        e.actor = actor == null ? "system" : actor;
+        e.action = action == null ? "update" : action;
+        e.detail = detail == null ? "" : detail;
+        e.createdAt = nowLabel();
+        auditLog.add(0, e);
+        if (auditLog.size() > 60) auditLog.subList(60, auditLog.size()).clear();
+        JSONArray arr = new JSONArray();
+        for (AuditEntry item : auditLog) {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("actor", item.actor);
+                o.put("action", item.action);
+                o.put("detail", item.detail);
+                o.put("createdAt", item.createdAt);
+                arr.put(o);
+            } catch (JSONException ignored) {}
+        }
+        prefs.edit().putString(KEY_AUDIT, arr.toString()).apply();
+    }
+
+    public List<AuditEntry> listAudit() {
+        return new ArrayList<>(auditLog);
+    }
+
+    public boolean isTeamCollabEnabled() {
+        return prefs.getBoolean(KEY_COLLAB_GLOBAL, true);
+    }
+
+    public void setTeamCollabEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_COLLAB_GLOBAL, enabled).apply();
+        Account me = getCurrentUser();
+        addAudit(me == null ? "dev" : me.username, "team_mode",
+                "Admin Team Mode " + (enabled ? "enabled" : "paused"));
+    }
+
     public List<Account> listAccounts() {
         return new ArrayList<>(accounts);
+    }
+
+    public List<Team> listTeams() {
+        return new ArrayList<>(teams);
+    }
+
+    public Team findTeam(String id) {
+        if (id == null || id.isEmpty()) return null;
+        for (Team t : teams) if (t.id.equals(id)) return t;
+        return null;
+    }
+
+    public String teamName(String teamId) {
+        Team t = findTeam(teamId);
+        return t == null ? "Unassigned" : t.name;
+    }
+
+    public List<Account> membersOfTeam(String teamId) {
+        List<Account> out = new ArrayList<>();
+        for (Account a : accounts) {
+            if (teamId != null && teamId.equals(a.teamId)) out.add(a);
+        }
+        return out;
     }
 
     public Account findByUsername(String username) {
@@ -174,6 +430,8 @@ public class AuthManager {
     }
 
     public void logout() {
+        Account me = getCurrentUser();
+        if (me != null) addAudit(me.username, "logout", "Signed out");
         prefs.edit().remove(KEY_CURRENT_USER).remove(KEY_CURRENT_TOKEN).apply();
         ApiClient.setAuthToken("");
     }
@@ -183,22 +441,34 @@ public class AuthManager {
         return u != null && "dev".equals(u.role);
     }
 
+    public boolean isCurrentAdmin() {
+        Account u = getCurrentUser();
+        return u != null && "admin".equals(u.role);
+    }
+
+    public boolean isCurrentAdminOrDev() {
+        Account u = getCurrentUser();
+        return u != null && ("dev".equals(u.role) || "admin".equals(u.role));
+    }
+
     public Account login(String username, String password, boolean requireDev) throws Exception {
         Account a = findByUsername(username);
         if (a == null || !hashPassword(password == null ? "" : password, a.salt).equals(a.passwordHash)) {
             throw new Exception(requireDev ? "Invalid developer credentials." : "Invalid username or password.");
         }
         if (requireDev && !"dev".equals(a.role)) {
-            throw new Exception("Normal accounts cannot sign into Developer Login.");
+            throw new Exception("Only Developer accounts can use Developer Login.");
         }
         if (!a.active) {
             throw new Exception("This account has been suspended by a developer.");
         }
         setSession(a, "");
+        addAudit(a.username, requireDev ? "dev_login" : "login", "Signed in (" + a.role.toUpperCase(Locale.ROOT) + ")");
         return a;
     }
 
     public Account createAccount(String username, String displayName, String password, String role,
+                                 String teamId,
                                  boolean canAutoReply, boolean canBroadcast, boolean canExport, boolean canConnectWA,
                                  String notes) throws Exception {
         String clean = username == null ? "" : username.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._-]", "");
@@ -209,21 +479,49 @@ public class AuthManager {
         a.id = "usr_" + UUID.randomUUID().toString().substring(0, 8);
         a.username = clean;
         a.displayName = displayName == null || displayName.trim().isEmpty() ? clean : displayName.trim();
-        a.role = "dev".equals(role) ? "dev" : "user";
+        a.role = normalizeRole(role);
+        a.teamId = teamId != null && findTeam(teamId) != null ? teamId : (teams.isEmpty() ? "" : teams.get(0).id);
         a.salt = makeSalt();
         a.passwordHash = hashPassword(password, a.salt);
         a.active = true;
-        a.canAutoReply = "dev".equals(a.role) || canAutoReply;
-        a.canBroadcast = "dev".equals(a.role) || canBroadcast;
-        a.canExport = "dev".equals(a.role) || canExport;
-        a.canConnectWA = "dev".equals(a.role) || canConnectWA;
+        boolean priv = "dev".equals(a.role) || "admin".equals(a.role);
+        a.canAutoReply = priv || canAutoReply;
+        a.canBroadcast = priv || canBroadcast;
+        a.canExport = priv || canExport;
+        a.canConnectWA = priv || canConnectWA;
         a.notes = notes == null ? "" : notes.trim();
         accounts.add(a);
         save();
+        Account me = getCurrentUser();
+        addAudit(me == null ? "dev" : me.username, "account_created", "Created " + a.role.toUpperCase(Locale.ROOT) + " @" + a.username);
         return a;
     }
 
-    public void updateAccount(String id, String displayName, String newPassword, String role, Boolean active,
+    public void setRole(String id, String role) throws Exception {
+        Account target = null;
+        for (Account a : accounts) if (a.id.equals(id)) target = a;
+        if (target == null) throw new Exception("Account not found.");
+        String prev = target.role;
+        String next = normalizeRole(role);
+        updateAccount(target.id, target.displayName, null, next, target.teamId, target.active,
+                target.canAutoReply, target.canBroadcast, target.canExport, target.canConnectWA, target.notes);
+        Account me = getCurrentUser();
+        addAudit(me == null ? "dev" : me.username, "role_changed",
+                "@" + target.username + ": " + prev.toUpperCase(Locale.ROOT) + " -> " + next.toUpperCase(Locale.ROOT));
+    }
+
+    public void assignTeam(String userId, String teamId) throws Exception {
+        Account target = null;
+        for (Account a : accounts) if (a.id.equals(userId)) target = a;
+        if (target == null) throw new Exception("Account not found.");
+        target.teamId = (teamId != null && findTeam(teamId) != null) ? teamId : "";
+        save();
+        Account me = getCurrentUser();
+        addAudit(me == null ? "dev" : me.username, "team_member",
+                "@" + target.username + " -> " + teamName(target.teamId));
+    }
+
+    public void updateAccount(String id, String displayName, String newPassword, String role, String teamId, Boolean active,
                               boolean canAutoReply, boolean canBroadcast, boolean canExport, boolean canConnectWA,
                               String notes) throws Exception {
         Account target = null;
@@ -232,7 +530,7 @@ public class AuthManager {
 
         Account me = getCurrentUser();
         boolean nextActive = active == null ? target.active : active;
-        String nextRole = role == null ? target.role : ("dev".equals(role) ? "dev" : "user");
+        String nextRole = role == null ? target.role : normalizeRole(role);
         if (me != null && me.id.equals(target.id) && !nextActive) {
             throw new Exception("You cannot suspend your own account.");
         }
@@ -241,19 +539,23 @@ public class AuthManager {
             for (Account x : accounts) {
                 if (!x.id.equals(target.id) && "dev".equals(x.role) && x.active) otherDevs++;
             }
-            if (otherDevs == 0) throw new Exception("Cannot disable the last active developer account.");
+            if (otherDevs == 0) throw new Exception("Cannot disable or demote the last active developer account.");
         }
 
         if (displayName != null && !displayName.trim().isEmpty()) target.displayName = displayName.trim();
         target.role = nextRole;
+        if (teamId != null) {
+            target.teamId = findTeam(teamId) != null ? teamId : "";
+        }
         target.active = nextActive;
-        target.canAutoReply = "dev".equals(nextRole) || canAutoReply;
-        target.canBroadcast = "dev".equals(nextRole) || canBroadcast;
-        target.canExport = "dev".equals(nextRole) || canExport;
-        target.canConnectWA = "dev".equals(nextRole) || canConnectWA;
+        boolean priv = "dev".equals(nextRole) || "admin".equals(nextRole);
+        target.canAutoReply = priv || canAutoReply;
+        target.canBroadcast = priv || canBroadcast;
+        target.canExport = priv || canExport;
+        target.canConnectWA = priv || canConnectWA;
         if (notes != null) target.notes = notes.trim();
         if (newPassword != null && !newPassword.isEmpty()) {
-            if (newPassword.length() < 4) throw new Exception("Password must be at least 4 characters.");
+            if (newPassword.length() < 4) throw new Exception("New password must be at least 4 characters.");
             target.salt = makeSalt();
             target.passwordHash = hashPassword(newPassword, target.salt);
         }
@@ -261,19 +563,116 @@ public class AuthManager {
     }
 
     public void deleteAccount(String id) throws Exception {
-        Account me = getCurrentUser();
-        if (me != null && me.id.equals(id)) throw new Exception("Cannot delete your own account.");
         Account target = null;
         for (Account a : accounts) if (a.id.equals(id)) target = a;
-        if (target == null) return;
+        if (target == null) throw new Exception("Account not found.");
+        Account me = getCurrentUser();
+        if (me != null && me.id.equals(id)) throw new Exception("Cannot delete your own signed-in account.");
         if ("dev".equals(target.role)) {
             int otherDevs = 0;
             for (Account x : accounts) {
-                if (!x.id.equals(target.id) && "dev".equals(x.role) && x.active) otherDevs++;
+                if (!x.id.equals(id) && "dev".equals(x.role) && x.active) otherDevs++;
             }
-            if (otherDevs == 0) throw new Exception("Cannot delete the last developer account.");
+            if (otherDevs == 0) throw new Exception("Cannot delete the last active developer account.");
         }
         accounts.remove(target);
         save();
+        addAudit(me == null ? "dev" : me.username, "account_deleted", "Deleted @" + target.username);
+    }
+
+    // Team Collaboration Management
+    public Team saveTeam(String id, String name, String branch, String description,
+                         boolean collabMode, boolean sharedInbox, boolean sharedStudents) throws Exception {
+        String clean = name == null ? "" : name.trim();
+        if (clean.isEmpty()) throw new Exception("Team name is required.");
+        Team existing = findTeam(id);
+        Account me = getCurrentUser();
+        if (existing != null) {
+            existing.name = clean;
+            existing.branch = branch == null ? "" : branch.trim();
+            existing.description = description == null ? "" : description.trim();
+            existing.collabMode = collabMode;
+            existing.sharedInbox = sharedInbox;
+            existing.sharedStudents = sharedStudents;
+            saveTeams();
+            addAudit(me == null ? "admin" : me.username, "team_updated", "Updated team \"" + clean + "\"");
+            return existing;
+        }
+        Team t = new Team();
+        t.id = "team_" + UUID.randomUUID().toString().substring(0, 6);
+        t.name = clean;
+        t.branch = branch == null ? "" : branch.trim();
+        t.description = description == null ? "" : description.trim();
+        t.collabMode = collabMode;
+        t.sharedInbox = sharedInbox;
+        t.sharedStudents = sharedStudents;
+        teams.add(t);
+        saveTeams();
+        addAudit(me == null ? "admin" : me.username, "team_created", "Created team \"" + clean + "\"");
+        return t;
+    }
+
+    public void deleteTeam(String teamId) throws Exception {
+        if (teams.size() <= 1) throw new Exception("Keep at least one active team workspace.");
+        Team t = findTeam(teamId);
+        if (t == null) throw new Exception("Team not found.");
+        teams.remove(t);
+        String fallback = teams.get(0).id;
+        for (Account a : accounts) {
+            if (teamId.equals(a.teamId)) a.teamId = fallback;
+        }
+        saveTeams();
+        save();
+        Account me = getCurrentUser();
+        addAudit(me == null ? "dev" : me.username, "team_deleted", "Deleted team \"" + t.name + "\"");
+    }
+
+    public void addTeamNote(String teamId, String text) throws Exception {
+        Team t = findTeam(teamId);
+        if (t == null) throw new Exception("Team not found.");
+        String clean = text == null ? "" : text.trim();
+        if (clean.isEmpty()) throw new Exception("Enter a note before posting.");
+        Account me = getCurrentUser();
+        TeamNote n = new TeamNote();
+        n.id = "tnote_" + UUID.randomUUID().toString().substring(0, 6);
+        n.author = me == null ? "Admin" : me.displayName;
+        n.authorRole = me == null ? "admin" : me.role;
+        n.text = clean;
+        n.pinned = false;
+        n.resolved = false;
+        n.createdAt = nowLabel();
+        t.notes.add(0, n);
+        saveTeams();
+    }
+
+    public void toggleNotePin(String teamId, String noteId) {
+        Team t = findTeam(teamId);
+        if (t == null) return;
+        for (TeamNote n : t.notes) {
+            if (n.id.equals(noteId)) {
+                n.pinned = !n.pinned;
+                saveTeams();
+                return;
+            }
+        }
+    }
+
+    public void toggleNoteResolved(String teamId, String noteId) {
+        Team t = findTeam(teamId);
+        if (t == null) return;
+        for (TeamNote n : t.notes) {
+            if (n.id.equals(noteId)) {
+                n.resolved = !n.resolved;
+                saveTeams();
+                return;
+            }
+        }
+    }
+
+    public void deleteTeamNote(String teamId, String noteId) {
+        Team t = findTeam(teamId);
+        if (t == null) return;
+        t.notes.removeIf(n -> n.id.equals(noteId));
+        saveTeams();
     }
 }

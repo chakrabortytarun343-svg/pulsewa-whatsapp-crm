@@ -5,7 +5,7 @@
     android:layout_marginBottom="10dp"
     android:background="@drawable/bg_card"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="14dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -18,19 +18,38 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical">
-            <TextView
-                android:id="@+id/tvAccName"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Aarav (@agent)"
-                android:textColor="@color/ink"
-                android:textSize="14sp"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/tvAccName"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Aarav (@agent)"
+                    android:textColor="@color/ink"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/tvAccRoleBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:background="@color/accent_soft"
+                    android:paddingHorizontal="7dp"
+                    android:paddingVertical="2dp"
+                    android:text="USER"
+                    android:textColor="@color/accent_dark"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
             <TextView
                 android:id="@+id/tvAccMeta"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="NORMAL USER · Active"
+                android:layout_marginTop="2dp"
+                android:text="Team: Main Campus · Active"
                 android:textColor="@color/muted"
                 android:textSize="11.5sp" />
         </LinearLayout>
@@ -45,7 +64,7 @@
         android:id="@+id/tvAccPerms"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="8dp"
         android:background="@drawable/bg_input"
         android:padding="8dp"
         android:textColor="@color/ink_2"
@@ -54,21 +73,36 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="8dp"
         android:gravity="end"
         android:orientation="horizontal">
+        <Button
+            android:id="@+id/btnAccPromote"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="10dp"
+            android:text="Make Admin"
+            android:textColor="@color/accent"
+            android:textSize="12sp"
+            android:textStyle="bold" />
         <Button
             android:id="@+id/btnAccEdit"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="34dp"
-            android:text="Edit / Reset PW"
+            android:minWidth="0dp"
+            android:paddingHorizontal="10dp"
+            android:text="Edit"
             android:textSize="12sp" />
         <Button
             android:id="@+id/btnAccDelete"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="34dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="10dp"
             android:text="Delete"
             android:textColor="@color/danger"
             android:textSize="12sp" />

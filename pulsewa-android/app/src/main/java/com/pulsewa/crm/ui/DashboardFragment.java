@@ -52,7 +52,7 @@ public class DashboardFragment extends Fragment {
 
         View btnExport = v.findViewById(R.id.btnShareReport);
         com.pulsewa.crm.data.AuthManager.Account curUser = PulseWaApp.auth().getCurrentUser();
-        boolean canExport = curUser == null || "dev".equals(curUser.role) || curUser.canExport;
+        boolean canExport = curUser == null || "dev".equals(curUser.role) || "admin".equals(curUser.role) || curUser.canExport;
         btnExport.setEnabled(canExport);
         btnExport.setAlpha(canExport ? 1f : 0.45f);
         btnExport.setOnClickListener(x -> shareQuickReport());

@@ -1,10 +1,28 @@
 import crypto from 'node:crypto';
 
+export const ROLES = ['user', 'admin', 'dev'];
+
+export function normalizeRole(role) {
+  const r = String(role || '').trim().toLowerCase();
+  if (r === 'dev' || r === 'developer') return 'dev';
+  if (r === 'admin' || r === 'administrator') return 'admin';
+  return 'user';
+}
+
 export const DEFAULT_USER_PERMISSIONS = {
   canManageAutoReplies: true,
   canBroadcast: true,
   canExport: true,
   canConnectWA: true,
+  canManageTeam: false,
+};
+
+export const ADMIN_PERMISSIONS = {
+  canManageAutoReplies: true,
+  canBroadcast: true,
+  canExport: true,
+  canConnectWA: true,
+  canManageTeam: true,
 };
 
 export const DEV_PERMISSIONS = {
@@ -12,7 +30,15 @@ export const DEV_PERMISSIONS = {
   canBroadcast: true,
   canExport: true,
   canConnectWA: true,
+  canManageTeam: true,
 };
+
+export function defaultPermissionsForRole(role) {
+  const r = normalizeRole(role);
+  if (r === 'dev') return { ...DEV_PERMISSIONS };
+  if (r === 'admin') return { ...ADMIN_PERMISSIONS };
+  return { ...DEFAULT_USER_PERMISSIONS };
+}
 
 export function hashPassword(password, existingSalt = null) {
   const salt = existingSalt || crypto.randomBytes(16).toString('hex');
@@ -30,15 +56,21 @@ export function verifyPassword(password, salt, expectedHash) {
 
 export function publicUser(u) {
   if (!u) return null;
+  const role = normalizeRole(u.role);
+  const permissions = role === 'dev'
+    ? { ...DEV_PERMISSIONS }
+    : role === 'admin'
+      ? { ...ADMIN_PERMISSIONS, ...(u.permissions || {}), canManageTeam: true }
+      : { ...DEFAULT_USER_PERMISSIONS, ...(u.permissions || {}), canManageTeam: false };
   return {
     id: u.id,
     username: u.username,
     displayName: u.displayName || u.username,
-    role: u.role === 'dev' ? 'dev' : 'user',
+    role,
     active: u.active !== false,
-    permissions: u.role === 'dev'
-      ? { ...DEV_PERMISSIONS }
-      : { ...DEFAULT_USER_PERMISSIONS, ...(u.permissions || {}) },
+    teamId: u.teamId || '',
+    teamRole: u.teamRole === 'lead' || role === 'dev' ? 'lead' : 'member',
+    permissions,
     notes: u.notes || '',
     createdAt: u.createdAt || null,
     lastLoginAt: u.lastLoginAt || null,
