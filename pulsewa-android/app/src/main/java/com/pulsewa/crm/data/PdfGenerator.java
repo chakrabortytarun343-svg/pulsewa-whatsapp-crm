@@ -18,6 +18,15 @@ public class PdfGenerator {
     private static final int PAGE_W = 595; // A4 @ 72dpi
     private static final int PAGE_H = 842;
 
+    private static String safe(String s, String fallback) {
+        return (s == null || s.trim().isEmpty()) ? fallback : s.trim();
+    }
+
+    private static String clip(String s, int maxLen) {
+        String v = safe(s, "-");
+        return v.length() <= maxLen ? v : v.substring(0, maxLen - 1) + "…";
+    }
+
     private static File outputFile(Context ctx, String name) {
         File dir = new File(ctx.getCacheDir(), "pdfs");
         if (!dir.exists()) dir.mkdirs();
@@ -34,24 +43,26 @@ public class PdfGenerator {
         p.setColor(0xFF008069);
         c.drawRect(36, 36, PAGE_W - 36, 122, p);
         p.setColor(Color.WHITE);
-        p.setTextSize(20f);
+        p.setTextSize(19f);
         p.setFakeBoldText(true);
-        c.drawText(inst.name, 52, 70, p);
-        p.setTextSize(11f);
+        c.drawText(clip(inst.name, 34), 52, 70, p);
+        p.setTextSize(10.5f);
         p.setFakeBoldText(false);
-        c.drawText(inst.teacherName + "  |  " + inst.phone, 52, 92, p);
-        c.drawText(inst.address, 52, 108, p);
+        c.drawText(clip(inst.teacherName + "  |  " + safe(inst.phone, ""), 56), 52, 92, p);
+        c.drawText(clip(safe(inst.address, ""), 56), 52, 108, p);
 
         // Receipt badge
         p.setColor(0xFF005C4B);
-        c.drawRoundRect(PAGE_W - 178, 52, PAGE_W - 50, 104, 8, 8, p);
+        c.drawRoundRect(PAGE_W - 182, 52, PAGE_W - 50, 104, 8, 8, p);
         p.setColor(0xFFE6F4F0);
         p.setTextSize(9f);
         p.setFakeBoldText(true);
-        c.drawText("admission".equals(r.type) ? "ADMISSION RECEIPT" : "FEE RECEIPT", PAGE_W - 166, 71, p);
+        p.setTextAlign(Paint.Align.CENTER);
+        c.drawText("admission".equals(r.type) ? "ADMISSION RECEIPT" : "FEE RECEIPT", PAGE_W - 116, 71, p);
         p.setColor(Color.WHITE);
-        p.setTextSize(11.5f);
-        c.drawText(r.receiptNo, PAGE_W - 166, 90, p);
+        p.setTextSize(11f);
+        c.drawText(safe(r.receiptNo, "RCP"), PAGE_W - 116, 90, p);
+        p.setTextAlign(Paint.Align.LEFT);
 
         // Student Info Box
         int y = 152;
@@ -62,7 +73,9 @@ public class PdfGenerator {
         p.setColor(0xFF667781);
         p.setTextSize(10f);
         p.setFakeBoldText(false);
-        c.drawText("Date: " + r.dateStr, PAGE_W - 145, y, p);
+        p.setTextAlign(Paint.Align.RIGHT);
+        c.drawText("Date: " + safe(r.dateStr, "-"), PAGE_W - 36, y, p);
+        p.setTextAlign(Paint.Align.LEFT);
 
         y += 18;
         p.setColor(0xFFF4F6F4);
@@ -76,13 +89,13 @@ public class PdfGenerator {
         c.drawText("MODE", 375, y + 54, p);
 
         p.setColor(0xFF111B21); p.setTextSize(11f);
-        c.drawText(r.studentName, 52, y + 36, p);
-        c.drawText(r.rollNo, 255, y + 36, p);
-        c.drawText(r.batchName, 375, y + 36, p);
+        c.drawText(clip(r.studentName, 26), 52, y + 36, p);
+        c.drawText(safe(r.rollNo, "-"), 255, y + 36, p);
+        c.drawText(clip(r.batchName, 22), 375, y + 36, p);
         p.setFakeBoldText(false);
-        c.drawText(r.parentName.isEmpty() ? "-" : r.parentName, 52, y + 70, p);
-        c.drawText(r.parentPhone, 255, y + 70, p);
-        c.drawText(r.paymentMode, 375, y + 70, p);
+        c.drawText(clip(r.parentName, 26), 52, y + 70, p);
+        c.drawText(safe(r.parentPhone, "-"), 255, y + 70, p);
+        c.drawText(safe(r.paymentMode, "UPI"), 375, y + 70, p);
 
         // Breakdown table
         y += 110;
@@ -90,50 +103,73 @@ public class PdfGenerator {
         c.drawRect(36, y, PAGE_W - 36, y + 28, p);
         p.setColor(Color.WHITE); p.setTextSize(10f); p.setFakeBoldText(true);
         c.drawText("DESCRIPTION", 52, y + 18, p);
-        c.drawText("AMOUNT", PAGE_W - 102, y + 18, p);
+        p.setTextAlign(Paint.Align.RIGHT);
+        c.drawText("AMOUNT", PAGE_W - 52, y + 18, p);
+        p.setTextAlign(Paint.Align.LEFT);
         y += 28;
 
         if (r.admissionFee > 0) {
             y = drawLineItem(c, p, y, "Admission & Registration Fee", "Rs. " + r.admissionFee);
         }
         if (r.tuitionFee > 0) {
-            y = drawLineItem(c, p, y, "Tuition Fee (" + r.batchName + ")", "Rs. " + r.tuitionFee);
+            y = drawLineItem(c, p, y, "Tuition Fee (" + safe(r.batchName, "Batch") + ")", "Rs. " + r.tuitionFee);
         }
 
         // Summary box
         y += 20;
         p.setColor(0xFFF4F6F4);
-        c.drawRoundRect(PAGE_W - 250, y, PAGE_W - 36, y + 88, 8, 8, p);
+        c.drawRoundRect(PAGE_W - 256, y, PAGE_W - 36, y + 88, 8, 8, p);
         p.setColor(0xFF3B4A54); p.setTextSize(10.5f); p.setFakeBoldText(false);
-        c.drawText("Total Fee:", PAGE_W - 234, y + 24, p);
-        c.drawText("Rs. " + r.totalFee, PAGE_W - 115, y + 24, p);
+        c.drawText("Total Fee:", PAGE_W - 240, y + 24, p);
+        p.setTextAlign(Paint.Align.RIGHT);
+        c.drawText("Rs. " + r.totalFee, PAGE_W - 52, y + 24, p);
+
+        p.setTextAlign(Paint.Align.LEFT);
         p.setColor(0xFF008069); p.setFakeBoldText(true);
-        c.drawText("Amount Paid:", PAGE_W - 234, y + 48, p);
-        c.drawText("Rs. " + r.amountPaid, PAGE_W - 115, y + 48, p);
+        c.drawText("Amount Paid:", PAGE_W - 240, y + 48, p);
+        p.setTextAlign(Paint.Align.RIGHT);
+        c.drawText("Rs. " + r.amountPaid, PAGE_W - 52, y + 48, p);
+
+        p.setTextAlign(Paint.Align.LEFT);
         p.setColor(r.balanceDue > 0 ? 0xFFC62828 : 0xFF15803D);
-        c.drawText("Balance Due:", PAGE_W - 234, y + 72, p);
-        c.drawText("Rs. " + r.balanceDue, PAGE_W - 115, y + 72, p);
+        c.drawText("Balance Due:", PAGE_W - 240, y + 72, p);
+        p.setTextAlign(Paint.Align.RIGHT);
+        c.drawText("Rs. " + r.balanceDue, PAGE_W - 52, y + 72, p);
+        p.setTextAlign(Paint.Align.LEFT);
 
         // Status stamp
         p.setColor(r.balanceDue == 0 ? 0xFFE6F4F0 : 0xFFFEF3C7);
-        c.drawRoundRect(36, y + 14, 195, y + 66, 8, 8, p);
+        c.drawRoundRect(36, y + 14, 200, y + 66, 8, 8, p);
         p.setColor(r.balanceDue == 0 ? 0xFF008069 : 0xFFB45309);
         p.setTextSize(13f); p.setFakeBoldText(true);
-        c.drawText(r.balanceDue == 0 ? "PAID IN FULL" : "PARTIAL PAID", 60, y + 40, p);
+        p.setTextAlign(Paint.Align.CENTER);
+        c.drawText(r.balanceDue == 0 ? "PAID IN FULL" : "PARTIAL PAID", 118, y + 40, p);
         p.setTextSize(9f); p.setFakeBoldText(false);
-        c.drawText("UPI: " + inst.upiId, 60, y + 56, p);
+        c.drawText("UPI: " + safe(inst.upiId, "-"), 118, y + 56, p);
+        p.setTextAlign(Paint.Align.LEFT);
+
+        // Notes
+        if (r.notes != null && !r.notes.trim().isEmpty()) {
+            p.setColor(0xFF667781); p.setTextSize(9.5f);
+            c.drawText("Note: " + clip(r.notes, 75), 36, y + 114, p);
+        }
 
         // Signature
-        y += 150;
+        y += 155;
         p.setColor(0xFF94A3B8);
-        c.drawLine(PAGE_W - 200, y, PAGE_W - 36, y, p);
+        c.drawLine(PAGE_W - 206, y, PAGE_W - 36, y, p);
         p.setColor(0xFF3B4A54); p.setTextSize(10f);
-        c.drawText("Authorized Signature", PAGE_W - 170, y + 16, p);
+        p.setTextAlign(Paint.Align.CENTER);
+        c.drawText("Authorized Signature", PAGE_W - 121, y + 16, p);
         p.setColor(0xFF667781); p.setTextSize(9f);
-        c.drawText(inst.teacherName, PAGE_W - 170, y + 30, p);
+        c.drawText(safe(inst.teacherName, inst.name), PAGE_W - 121, y + 30, p);
+
+        p.setColor(0xFF94A3B8); p.setTextSize(8f);
+        c.drawText("Generated by PulseWA Tuition CRM", PAGE_W / 2f, PAGE_H - 34, p);
+        p.setTextAlign(Paint.Align.LEFT);
 
         doc.finishPage(page);
-        File file = outputFile(ctx, r.receiptNo + ".pdf");
+        File file = outputFile(ctx, safe(r.receiptNo, "receipt") + ".pdf");
         try (FileOutputStream out = new FileOutputStream(file)) {
             doc.writeTo(out);
         }
@@ -147,15 +183,35 @@ public class PdfGenerator {
         p.setColor(0xFFE3E7E3);
         c.drawLine(36, y + 32, PAGE_W - 36, y + 32, p);
         p.setColor(0xFF111B21); p.setTextSize(10.5f); p.setFakeBoldText(false);
-        c.drawText(label, 52, y + 20, p);
+        c.drawText(clip(label, 52), 52, y + 20, p);
         p.setFakeBoldText(true);
-        c.drawText(amt, PAGE_W - 102, y + 20, p);
+        p.setTextAlign(Paint.Align.RIGHT);
+        c.drawText(amt, PAGE_W - 52, y + 20, p);
+        p.setTextAlign(Paint.Align.LEFT);
         return y + 32;
+    }
+
+    private static int drawRosterHeader(Canvas c, Paint p, int y) {
+        p.setColor(0xFF111B21);
+        c.drawRect(32, y, PAGE_W - 32, y + 24, p);
+        p.setColor(Color.WHITE); p.setTextSize(8.5f); p.setFakeBoldText(true);
+        c.drawText("ROLL", 40, y + 15, p);
+        c.drawText("STUDENT", 95, y + 15, p);
+        c.drawText("PARENT PHONE", 215, y + 15, p);
+        c.drawText("BATCH", 332, y + 15, p);
+        p.setTextAlign(Paint.Align.RIGHT);
+        c.drawText("FEE/MO", 488, y + 15, p);
+        c.drawText("DUE", PAGE_W - 40, y + 15, p);
+        p.setTextAlign(Paint.Align.LEFT);
+        return y + 24;
     }
 
     public static File generateRosterPdf(Context ctx, TuitionRepository repo, String batchId) throws Exception {
         List<TuitionRepository.Student> list = repo.filterStudents(batchId);
         String label = repo.batchName(batchId);
+        long totalDue = 0;
+        for (TuitionRepository.Student s : list) totalDue += s.feesDue;
+
         PdfDocument doc = new PdfDocument();
         PdfDocument.Page page = doc.startPage(new PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create());
         Canvas c = page.getCanvas();
@@ -164,30 +220,23 @@ public class PdfGenerator {
         p.setColor(0xFF008069);
         c.drawRect(32, 32, PAGE_W - 32, 92, p);
         p.setColor(Color.WHITE); p.setTextSize(17f); p.setFakeBoldText(true);
-        c.drawText(repo.institute.name, 46, 60, p);
+        c.drawText(clip(repo.institute.name, 40), 46, 58, p);
         p.setTextSize(10f); p.setFakeBoldText(false);
-        c.drawText("Existing Students Roster - " + label + " (" + list.size() + " students)", 46, 78, p);
+        c.drawText("Existing Students Roster - " + clip(label, 28) + " (" + list.size() + " students | Total Due: Rs. " + totalDue + ")", 46, 78, p);
 
-        int y = 114;
-        p.setColor(0xFF111B21);
-        c.drawRect(32, y, PAGE_W - 32, y + 24, p);
-        p.setColor(Color.WHITE); p.setTextSize(8.5f); p.setFakeBoldText(true);
-        c.drawText("ROLL", 40, y + 15, p);
-        c.drawText("STUDENT", 95, y + 15, p);
-        c.drawText("PARENT / PHONE", 215, y + 15, p);
-        c.drawText("BATCH", 350, y + 15, p);
-        c.drawText("FEE", 450, y + 15, p);
-        c.drawText("DUE", 508, y + 15, p);
-        y += 24;
-
+        int y = drawRosterHeader(c, p, 114);
         int pageNo = 1;
         for (TuitionRepository.Student s : list) {
-            if (y > PAGE_H - 60) {
+            if (y > PAGE_H - 64) {
+                p.setColor(0xFF94A3B8); p.setTextSize(8f);
+                p.setTextAlign(Paint.Align.CENTER);
+                c.drawText("Page " + pageNo + " - PulseWA Tuition CRM", PAGE_W / 2f, PAGE_H - 28, p);
+                p.setTextAlign(Paint.Align.LEFT);
                 doc.finishPage(page);
                 pageNo++;
                 page = doc.startPage(new PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNo).create());
                 c = page.getCanvas();
-                y = 40;
+                y = drawRosterHeader(c, p, 36);
             }
             p.setColor(Color.WHITE);
             c.drawRect(32, y, PAGE_W - 32, y + 30, p);
@@ -195,19 +244,26 @@ public class PdfGenerator {
             c.drawLine(32, y + 30, PAGE_W - 32, y + 30, p);
 
             p.setColor(0xFF111B21); p.setTextSize(8.5f); p.setFakeBoldText(true);
-            c.drawText(s.rollNo, 40, y + 18, p);
-            c.drawText(s.studentName, 95, y + 18, p);
+            c.drawText(safe(s.rollNo, "-"), 40, y + 18, p);
+            c.drawText(clip(s.studentName, 20), 95, y + 18, p);
             p.setFakeBoldText(false); p.setTextSize(8f);
-            c.drawText(s.parentPhone, 215, y + 18, p);
-            c.drawText(repo.batchName(s.batchId), 350, y + 18, p);
-            c.drawText("Rs." + s.monthlyFee, 450, y + 18, p);
+            c.drawText(clip(s.parentPhone, 18), 215, y + 18, p);
+            c.drawText(clip(repo.batchName(s.batchId), 18), 332, y + 18, p);
+            p.setTextAlign(Paint.Align.RIGHT);
+            c.drawText("Rs. " + s.monthlyFee, 488, y + 18, p);
             p.setColor(s.feesDue > 0 ? 0xFFC62828 : 0xFF15803D); p.setFakeBoldText(true);
-            c.drawText(s.feesDue > 0 ? ("Rs." + s.feesDue) : "PAID", 508, y + 18, p);
+            c.drawText(s.feesDue > 0 ? ("Rs. " + s.feesDue) : "PAID", PAGE_W - 40, y + 18, p);
+            p.setTextAlign(Paint.Align.LEFT);
             y += 30;
         }
 
+        p.setColor(0xFF94A3B8); p.setTextSize(8f);
+        p.setTextAlign(Paint.Align.CENTER);
+        c.drawText("Page " + pageNo + " - Generated by PulseWA Tuition CRM", PAGE_W / 2f, PAGE_H - 28, p);
+        p.setTextAlign(Paint.Align.LEFT);
+
         doc.finishPage(page);
-        File file = outputFile(ctx, "students-roster-" + batchId + ".pdf");
+        File file = outputFile(ctx, "students-roster-" + safe(batchId, "all") + ".pdf");
         try (FileOutputStream out = new FileOutputStream(file)) {
             doc.writeTo(out);
         }

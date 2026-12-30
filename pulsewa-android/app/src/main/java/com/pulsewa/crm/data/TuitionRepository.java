@@ -214,6 +214,47 @@ public class TuitionRepository {
         return e;
     }
 
+    public void deleteStudent(String id) {
+        students.removeIf(s -> s.id.equals(id));
+        save();
+    }
+
+    public void deleteExam(String id) {
+        exams.removeIf(e -> e.id.equals(id));
+        save();
+    }
+
+    public void deleteBatch(String id) {
+        batches.removeIf(b -> b.id.equals(id));
+        String fallback = batches.isEmpty() ? "" : batches.get(0).id;
+        for (Student s : students) {
+            if (id.equals(s.batchId)) s.batchId = fallback;
+        }
+        save();
+    }
+
+    public int addMonthlyFeeDue(String batchId) {
+        int count = 0;
+        for (Student s : students) {
+            if (batchId != null && !"all".equals(batchId) && !batchId.equals(s.batchId)) continue;
+            if (s.monthlyFee <= 0) continue;
+            s.feesDue += s.monthlyFee;
+            s.dueDate = dateOffset(7);
+            count++;
+        }
+        save();
+        return count;
+    }
+
+    public void updateInstitute(String name, String teacher, String phone, String address, String upiId) {
+        if (name != null && !name.trim().isEmpty()) institute.name = name.trim();
+        if (teacher != null) institute.teacherName = teacher.trim();
+        if (phone != null) institute.phone = phone.trim();
+        if (address != null) institute.address = address.trim();
+        if (upiId != null) institute.upiId = upiId.trim();
+        save();
+    }
+
     public String buildAdmissionMessage(Receipt r, Batch b) {
         return "Admission Confirmed - " + institute.name + "\n"
                 + "Student: " + r.studentName + " (" + r.rollNo + ")\n"
@@ -222,31 +263,38 @@ public class TuitionRepository {
                 + "Total Fee: Rs. " + r.totalFee + "\n"
                 + "Paid: Rs. " + r.amountPaid + " (" + r.paymentMode + ")\n"
                 + "Balance Due: Rs. " + r.balanceDue + "\n"
-                + (b != null && !b.groupLink.isEmpty() ? "\nJoin your batch WhatsApp group:\n" + b.groupLink : "");
+                + (b != null && b.groupLink != null && !b.groupLink.isEmpty()
+                        ? "\nJoin your batch WhatsApp group:\n" + b.groupLink : "");
     }
 
     public String buildFeeReminder(Student s) {
-        return "Fee Reminder - " + institute.name + "\n\nDear "
-                + (s.parentName.isEmpty() ? "Parent" : s.parentName)
+        String parent = (s.parentName == null || s.parentName.isEmpty()) ? "Parent" : s.parentName;
+        return "Fee Reminder - " + institute.name + "\n\nDear " + parent
                 + ",\nTuition fee of Rs. " + s.feesDue + " is due for "
                 + s.studentName + " (" + batchName(s.batchId) + ").\nDue Date: " + s.dueDate
                 + "\nUPI ID: " + institute.upiId + "\nThank you, " + institute.teacherName;
     }
 
     public String buildExamAlert(Exam e, Student s) {
+        String syl = (e.syllabus == null || e.syllabus.isEmpty()) ? "As taught in class" : e.syllabus;
         return "Exam Alert - " + institute.name + "\n\nDear " + s.studentName
                 + ",\nTest: " + e.title + "\nSubject: " + e.subject
                 + "\nDate: " + e.date + " | Time: " + e.time
                 + "\nMax Marks: " + e.maxMarks
-                + "\nSyllabus: " + (e.syllabus.isEmpty() ? "As taught in class" : e.syllabus)
+                + "\nSyllabus: " + syl
                 + "\n- " + institute.teacherName;
     }
 
     public String buildGroupLinkMessage(Batch b, Student s) {
+        if (b == null) {
+            return "Hello " + (s == null ? "Student/Parent" : s.studentName)
+                    + ",\nPlease contact " + institute.name + " for your batch WhatsApp group link.";
+        }
+        String link = (b.groupLink == null || b.groupLink.isEmpty()) ? "(group link not set yet)" : b.groupLink;
         return "Batch WhatsApp Group - " + institute.name + "\n\nDear "
                 + (s == null ? "Student/Parent" : s.studentName)
                 + ",\nPlease join the official " + b.name + " WhatsApp group for class notes & timings:\n"
-                + b.groupLink + "\nSchedule: " + b.schedule;
+                + link + "\nSchedule: " + (b.schedule == null ? "As notified" : b.schedule);
     }
 
     private void seed() {

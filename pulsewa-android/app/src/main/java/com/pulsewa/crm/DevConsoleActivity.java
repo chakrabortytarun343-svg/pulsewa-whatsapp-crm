@@ -32,6 +32,7 @@ public class DevConsoleActivity extends AppCompatActivity {
             return;
         }
         setContentView(R.layout.activity_dev_console);
+        com.pulsewa.crm.ui.EdgeToEdgeUtil.applySystemBarPadding(this);
         accountsList = findViewById(R.id.devAccountsList);
         tvSummary = findViewById(R.id.tvDevSummary);
 

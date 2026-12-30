@@ -40,6 +40,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         setContentView(R.layout.activity_main);
+        com.pulsewa.crm.ui.EdgeToEdgeUtil.applySystemBarPadding(this);
 
         tvHeaderTitle = findViewById(R.id.tvHeaderTitle);
         tvModePill = findViewById(R.id.tvModePill);

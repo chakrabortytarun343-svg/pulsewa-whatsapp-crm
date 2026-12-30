@@ -50,7 +50,12 @@ public class DashboardFragment extends Fragment {
         btn14.setOnClickListener(x -> setRange(14));
         btn30.setOnClickListener(x -> setRange(30));
 
-        v.findViewById(R.id.btnShareReport).setOnClickListener(x -> shareQuickReport());
+        View btnExport = v.findViewById(R.id.btnShareReport);
+        com.pulsewa.crm.data.AuthManager.Account curUser = PulseWaApp.auth().getCurrentUser();
+        boolean canExport = curUser == null || "dev".equals(curUser.role) || curUser.canExport;
+        btnExport.setEnabled(canExport);
+        btnExport.setAlpha(canExport ? 1f : 0.45f);
+        btnExport.setOnClickListener(x -> shareQuickReport());
         render();
         return v;
     }

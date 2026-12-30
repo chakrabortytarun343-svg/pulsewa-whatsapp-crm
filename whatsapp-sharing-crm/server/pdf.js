@@ -1,12 +1,16 @@
 import PDFDocument from 'pdfkit';
 
 function rs(val) {
-  return `Rs. ${Number(val || 0).toLocaleString('en-IN')}`;
+  const n = Number(val);
+  const safe = Number.isFinite(n) ? n : 0;
+  return `Rs. ${safe.toLocaleString('en-IN')}`;
 }
 
 function fmtDate(iso) {
   if (!iso) return new Date().toLocaleDateString('en-IN');
-  return new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 export function generateReceiptPdf(institute, receipt) {

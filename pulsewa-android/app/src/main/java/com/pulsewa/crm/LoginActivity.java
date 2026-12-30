@@ -32,6 +32,7 @@ public class LoginActivity extends AppCompatActivity {
         }
 
         setContentView(R.layout.activity_login);
+        com.pulsewa.crm.ui.EdgeToEdgeUtil.applySystemBarPadding(this);
 
         tabUser = findViewById(R.id.btnTabUser);
         tabDev = findViewById(R.id.btnTabDev);
@@ -84,6 +85,19 @@ public class LoginActivity extends AppCompatActivity {
         tvError.setVisibility(View.GONE);
         try {
             AuthManager.Account acc = PulseWaApp.auth().login(user, pass, devMode);
+            // Best-effort token sync with PulseWA Node.js server for Live WA mode
+            String serverUrl = PulseWaApp.repo().getServerUrl();
+            boolean isDevPortal = devMode;
+            new Thread(() -> {
+                try {
+                    String tok = com.pulsewa.crm.data.ApiClient.serverLogin(serverUrl, user, pass, isDevPortal);
+                    if (tok != null && !tok.isEmpty()) {
+                        PulseWaApp.auth().setSession(acc, tok);
+                    }
+                } catch (Exception ignored) {
+                    // Offline mode continues cleanly
+                }
+            }).start();
             Toast.makeText(this, devMode ? "Developer signed in" : "Welcome, " + acc.displayName, Toast.LENGTH_SHORT).show();
             goMain();
         } catch (Exception e) {

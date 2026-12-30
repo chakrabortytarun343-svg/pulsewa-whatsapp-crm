@@ -48,6 +48,7 @@ public class ChatActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_chat);
+        com.pulsewa.crm.ui.EdgeToEdgeUtil.applySystemBarPadding(this);
 
         chatId = getIntent().getStringExtra(EXTRA_CHAT_ID);
         tvName = findViewById(R.id.tvThreadName);

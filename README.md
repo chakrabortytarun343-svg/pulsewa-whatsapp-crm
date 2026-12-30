@@ -1,9 +1,15 @@
-# PulseWA — WhatsApp Tuition & Sharing CRM (v1.1.0)
+# PulseWA — WhatsApp Tuition & Sharing CRM (v1.2.0)
 
 Built for **Tuition Teachers & Coaching Classes** — complete **Node.js + Baileys Web App** and **Native Material Design 3 Android App** with **real PDF receipts & student rosters**.
 
-## Direct Android APK Download (v1.1.0)
-- **[Download PulseWA-CRM-release.apk](https://github.com/chakrabortytarun343-svg/pulsewa-whatsapp-crm/raw/main/downloads/PulseWA-CRM-release.apk)** (Android 7.0+ / target SDK 35, signed release)
+## Direct Android APK Download (v1.2.0)
+- **[Download PulseWA-CRM-release.apk](https://github.com/chakrabortytarun343-svg/pulsewa-whatsapp-crm/raw/main/downloads/PulseWA-CRM-release.apk)** (Android 7.0+ / target SDK 35, `versionCode 3`, signed release)
+
+## What's Fixed in v1.2.0
+- **Security & Auth**: Added token verification middleware to Socket.IO connections, cleared client state on logout, synced Android login with the web server for Live WA Bearer tokens, and enforced developer-controlled account permissions on both Web & Android UIs.
+- **Tuition & Alerts Reliability**: Fixed missing-exam alerts silently falling through to group links (now returns HTTP `400`), flagged empty batch group links cleanly instead of sending blank invites, reassigned orphaned students on batch deletion, validated phone numbers & non-negative fees, and added `PATCH` endpoints for students & exams.
+- **Android 15 & UX Polish**: Added edge-to-edge system-bar/cutout inset handling across all 5 activities (`EdgeToEdgeUtil`), fixed deprecated `scaledDensity` and `android:tint` usages, fixed null-pointer crashes on unassigned batches, added payment mode selector, batch auto-fill on admission, delete/edit actions for batches/students/exams, `+ Add Monthly Fee Due`, institute profile editor, and batch-specific PDF chooser.
+- **PDF & Form Polish**: Right-aligned monetary columns, clipped long text, added null/NaN/date safety, and added continuation-page table headers & page numbers in Android roster PDFs. Also auto-syncs admission payment fields and closes open modals on `Escape`.
 
 ## Tuition Teacher Features
 - **New Student Admission** — student & parent details, batch assignment, admission + monthly fee, payment mode, auto roll number & receipt number.

@@ -371,6 +371,11 @@ export async function saveBatch(batch = {}) {
 
 export async function deleteBatch(batchId) {
   tState.batches = tState.batches.filter((b) => b.id !== batchId);
+  // Keep students valid instead of dangling batchId
+  const fallbackId = tState.batches[0]?.id || '';
+  for (const s of tState.students) {
+    if (s.batchId === batchId) s.batchId = fallbackId;
+  }
   await persist();
   return true;
 }
@@ -392,18 +397,26 @@ export function getStudentsForBatch(batchId) {
   return all.filter((s) => s.batchId === batchId);
 }
 
+function safeNonNeg(val, fallback = 0) {
+  const n = Number(val);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : fallback;
+}
+
 export async function admitStudent(data = {}) {
   const studentName = String(data.studentName || '').trim();
   const parentPhone = String(data.parentPhone || '').trim();
   if (!studentName || !parentPhone) {
     throw new Error('Student name and parent WhatsApp phone are required.');
   }
+  if (parentPhone.replace(/\D/g, '').length < 8) {
+    throw new Error('Enter a valid parent WhatsApp phone number (at least 8 digits).');
+  }
 
   const batch = findBatch(data.batchId) || tState.batches[0];
-  const admissionFee = Math.max(0, Number(data.admissionFee ?? 0));
-  const monthlyFee = Math.max(0, Number(data.monthlyFee ?? batch?.monthlyFee ?? 0));
+  const admissionFee = safeNonNeg(data.admissionFee, 0);
+  const monthlyFee = safeNonNeg(data.monthlyFee, batch?.monthlyFee ?? 0);
   const totalFee = admissionFee + monthlyFee;
-  const amountPaid = Math.max(0, Number(data.amountPaid ?? 0));
+  const amountPaid = safeNonNeg(data.amountPaid, 0);
   const balanceDue = Math.max(0, totalFee - amountPaid);
 
   const rollNo = `BM-${tState.institute.rollCounter++}`;
@@ -462,20 +475,41 @@ export async function admitStudent(data = {}) {
   };
 }
 
+export async function updateStudent(studentId, patch = {}) {
+  const s = tState.students.find((x) => x.id === studentId);
+  if (!s) throw new Error('Student not found.');
+  if (patch.studentName !== undefined) s.studentName = String(patch.studentName).trim() || s.studentName;
+  if (patch.parentName !== undefined) s.parentName = String(patch.parentName).trim();
+  if (patch.parentPhone !== undefined) {
+    const clean = String(patch.parentPhone).trim();
+    if (clean.replace(/\D/g, '').length < 8) throw new Error('Invalid parent phone number.');
+    s.parentPhone = clean;
+  }
+  if (patch.studentPhone !== undefined) s.studentPhone = String(patch.studentPhone).trim();
+  if (patch.batchId !== undefined) s.batchId = String(patch.batchId);
+  if (patch.monthlyFee !== undefined) s.monthlyFee = safeNonNeg(patch.monthlyFee, s.monthlyFee);
+  if (patch.feesDue !== undefined) s.feesDue = safeNonNeg(patch.feesDue, s.feesDue);
+  if (patch.dueDate !== undefined) s.dueDate = String(patch.dueDate).trim() || s.dueDate;
+  if (patch.notes !== undefined) s.notes = String(patch.notes).trim();
+  s.status = s.feesDue === 0 ? 'paid' : (s.totalPaid > 0 && s.feesDue < s.monthlyFee ? 'partial' : 'due');
+  await persist();
+  return findStudent(s.id);
+}
+
 export async function recordFeePayment(studentId, { amountPaid, paymentMode = 'UPI', notes = '', addMonthlyCycle = false } = {}) {
   const s = tState.students.find((x) => x.id === studentId);
   if (!s) throw new Error('Student not found.');
   const batch = findBatch(s.batchId);
 
-  const cycleFee = addMonthlyCycle ? Number(s.monthlyFee || 0) : 0;
-  const previousDue = Number(s.feesDue || 0) + cycleFee;
-  const paidNow = Math.max(0, Number(amountPaid ?? previousDue));
+  const cycleFee = addMonthlyCycle ? safeNonNeg(s.monthlyFee, 0) : 0;
+  const previousDue = safeNonNeg(s.feesDue, 0) + cycleFee;
+  const paidNow = safeNonNeg(amountPaid, previousDue);
   if (paidNow <= 0) throw new Error('Enter a payment amount greater than 0.');
 
   const balanceDue = Math.max(0, previousDue - paidNow);
   const receiptNo = `RCP-${new Date().getFullYear()}-${tState.institute.receiptCounter++}`;
 
-  s.totalPaid = Number(s.totalPaid || 0) + paidNow;
+  s.totalPaid = safeNonNeg(s.totalPaid, 0) + paidNow;
   s.feesDue = balanceDue;
   s.status = balanceDue === 0 ? 'paid' : 'partial';
   s.lastPaymentMode = String(paymentMode || 'UPI').trim();
@@ -512,8 +546,10 @@ export async function addMonthlyFeeDue(batchId = 'all') {
   let count = 0;
   for (const s of tState.students) {
     if (batchId !== 'all' && s.batchId !== batchId) continue;
-    s.feesDue = Number(s.feesDue || 0) + Number(s.monthlyFee || 0);
-    s.status = s.feesDue > 0 ? (s.totalPaid > 0 && s.feesDue < s.monthlyFee ? 'partial' : 'due') : 'paid';
+    const fee = safeNonNeg(s.monthlyFee, 0);
+    if (fee <= 0) continue;
+    s.feesDue = safeNonNeg(s.feesDue, 0) + fee;
+    s.status = s.feesDue > 0 ? (s.totalPaid > 0 && s.feesDue < fee ? 'partial' : 'due') : 'paid';
     s.dueDate = isoDateOffset(7);
     count += 1;
   }
@@ -538,7 +574,7 @@ export async function createExam(data = {}) {
     time: String(data.time || '5:00 PM').trim(),
     room: String(data.room || '').trim(),
     syllabus: String(data.syllabus || '').trim(),
-    maxMarks: Number(data.maxMarks || 50),
+    maxMarks: Math.max(1, safeNonNeg(data.maxMarks, 50)),
     alertSentCount: 0,
     createdAt: new Date().toISOString(),
   };
@@ -547,10 +583,25 @@ export async function createExam(data = {}) {
   return exam;
 }
 
+export async function updateExam(examId, patch = {}) {
+  const ex = tState.exams.find((e) => e.id === examId);
+  if (!ex) throw new Error('Exam not found.');
+  if (patch.title !== undefined) ex.title = String(patch.title).trim() || ex.title;
+  if (patch.batchId !== undefined) ex.batchId = String(patch.batchId || 'all');
+  if (patch.subject !== undefined) ex.subject = String(patch.subject).trim();
+  if (patch.date !== undefined) ex.date = String(patch.date).trim() || ex.date;
+  if (patch.time !== undefined) ex.time = String(patch.time).trim();
+  if (patch.room !== undefined) ex.room = String(patch.room).trim();
+  if (patch.syllabus !== undefined) ex.syllabus = String(patch.syllabus).trim();
+  if (patch.maxMarks !== undefined) ex.maxMarks = Math.max(1, safeNonNeg(patch.maxMarks, ex.maxMarks));
+  await persist();
+  return ex;
+}
+
 export async function recordExamAlertSent(examId, count = 1) {
   const ex = tState.exams.find((e) => e.id === examId);
   if (!ex) return null;
-  ex.alertSentCount = Number(ex.alertSentCount || 0) + Number(count || 1);
+  ex.alertSentCount = safeNonNeg(ex.alertSentCount, 0) + safeNonNeg(count, 1);
   await persist();
   return ex;
 }

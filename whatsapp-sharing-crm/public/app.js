@@ -28,7 +28,24 @@ const state = {
   drawerOpen: true,
 };
 
-const socket = io();
+const socket = io({
+  autoConnect: false,
+  auth: (cb) => cb({ token: state.token }),
+});
+
+function syncSocketAuth() {
+  if (state.token) {
+    socket.auth = { token: state.token };
+    if (!socket.connected) socket.connect();
+    else {
+      socket.disconnect();
+      socket.connect();
+    }
+  } else if (socket.connected) {
+    socket.disconnect();
+  }
+}
+
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
@@ -79,6 +96,7 @@ function setToken(token) {
   state.token = token || '';
   if (state.token) localStorage.setItem(TOKEN_KEY, state.token);
   else localStorage.removeItem(TOKEN_KEY);
+  syncSocketAuth();
 }
 
 function showAuthOverlay(portal = 'user') {
@@ -201,12 +219,21 @@ function renderUserUi() {
 
   // Enforce permission hints on UI buttons
   const canExport = isDev || u.permissions?.canExport !== false;
+  const canAr = isDev || u.permissions?.canManageAutoReplies !== false;
+  const canBroadcast = isDev || u.permissions?.canBroadcast !== false;
+  const canWa = isDev || u.permissions?.canConnectWA !== false;
   $('#exportCsvBtn').classList.toggle('hidden', state.view !== 'dashboard' || !canExport);
   const jsonExport = document.querySelector('a[href^="/api/export/conversations.json"]');
   if (jsonExport) {
     jsonExport.href = `/api/export/conversations.json?token=${encodeURIComponent(state.token)}`;
     jsonExport.classList.toggle('hidden', !canExport);
   }
+  const addArBtn = $('#addAutoReplyBtn');
+  if (addArBtn) addArBtn.disabled = !canAr;
+  const runShareBtn = $('#runShareBtn');
+  if (runShareBtn) runShareBtn.disabled = !canBroadcast;
+  const waConnectBtn = $('#waConnectBtn');
+  if (waConnectBtn) waConnectBtn.disabled = !canWa;
 }
 
 // Bootstrap & Refreshers
@@ -229,6 +256,7 @@ async function bootstrap() {
   state.autoReplies = data.autoReplies || [];
 
   hideAuthOverlay();
+  syncSocketAuth();
   renderUserUi();
   populateStaticSelects();
   renderModeUi();
@@ -1517,6 +1545,11 @@ $('#logoutBtn').addEventListener('click', async () => {
   setToken('');
   state.user = null;
   state.impersonatedBy = null;
+  state.activeChatId = null;
+  state.activeChat = null;
+  state.devUsers = [];
+  state.devAudit = [];
+  tuitionData = null;
   showAuthOverlay('user');
   toast('Signed out');
 });
@@ -1997,7 +2030,9 @@ async function sendTuitionAlert(payload) {
         ${res.results.map((r) => `
           <div class="result-row">
             <div><strong>${esc(r.studentName)}</strong> <span class="mini-tag">${esc(r.batchName)}</span> <span style="font-size:11.5px;color:var(--muted);font-family:var(--font-mono)">${esc(r.parentPhone)}</span></div>
-            <a class="btn btn-primary btn-sm" href="${esc(r.waLink)}" target="_blank" rel="noopener noreferrer">Open WhatsApp &rarr;</a>
+            ${r.ok && r.waLink
+              ? `<a class="btn btn-primary btn-sm" href="${esc(r.waLink)}" target="_blank" rel="noopener noreferrer">${method === 'whatsapp_web' ? 'Sent ✓ · View' : 'Open WhatsApp →'}</a>`
+              : `<span style="color:var(--danger);font-size:12px;font-weight:600">${esc(r.error || 'Failed')}</span>`}
           </div>
         `).join('')}
       </div>
@@ -2056,6 +2091,23 @@ $('#admitBatchSelect').addEventListener('change', (e) => {
   if (b) {
     $('#admitMonthlyFee').value = b.monthlyFee;
     $('#admitPaidNow').value = Number($('#admitAdmFee').value || 0) + Number(b.monthlyFee || 0);
+  }
+});
+
+let admitPaidEdited = false;
+$('#admitPaidNow').addEventListener('input', () => { admitPaidEdited = true; });
+['#admitAdmFee', '#admitMonthlyFee'].forEach((sel) => {
+  $(sel).addEventListener('input', () => {
+    if (!admitPaidEdited) {
+      $('#admitPaidNow').value = Number($('#admitAdmFee').value || 0) + Number($('#admitMonthlyFee').value || 0);
+    }
+  });
+});
+$('#openAdmitModalBtn').addEventListener('click', () => { admitPaidEdited = false; });
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    $$('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
   }
 });
 

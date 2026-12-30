@@ -58,7 +58,12 @@ public class ConnectFragment extends Fragment {
             saveUrl();
             runStatusAction("status");
         });
-        v.findViewById(R.id.btnConnectQr).setOnClickListener(x -> {
+        com.pulsewa.crm.data.AuthManager.Account curUser = PulseWaApp.auth().getCurrentUser();
+        boolean canWa = curUser == null || "dev".equals(curUser.role) || curUser.canConnectWA;
+        View btnQr = v.findViewById(R.id.btnConnectQr);
+        btnQr.setEnabled(canWa);
+        btnQr.setAlpha(canWa ? 1f : 0.45f);
+        btnQr.setOnClickListener(x -> {
             saveUrl();
             runStatusAction("connect");
         });

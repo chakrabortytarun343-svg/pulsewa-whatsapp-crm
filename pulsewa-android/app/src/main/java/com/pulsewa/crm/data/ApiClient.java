@@ -260,4 +260,15 @@ public class ApiClient {
     public static void deleteAutoReply(String baseUrl, String id) throws Exception {
         request("DELETE", baseUrl + "/api/auto-replies/" + URLEncoder.encode(id, "UTF-8"), null);
     }
+
+    public static String serverLogin(String baseUrl, String username, String password, boolean devPortal) throws Exception {
+        JSONObject body = new JSONObject();
+        body.put("username", username);
+        body.put("password", password);
+        String endpoint = devPortal ? "/api/auth/dev-login" : "/api/auth/login";
+        JSONObject res = new JSONObject(request("POST", baseUrl + endpoint, body.toString()));
+        String token = res.optString("token", "");
+        setAuthToken(token);
+        return token;
+    }
 }

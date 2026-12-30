@@ -71,7 +71,15 @@ public class ShareFragment extends Fragment {
             Toast.makeText(getContext(), checked ? "Auto-replies ON" : "Auto-replies paused", Toast.LENGTH_SHORT).show();
         });
 
-        v.findViewById(R.id.btnAddAutoReply).setOnClickListener(x -> showAddAutoReplyDialog());
+        com.pulsewa.crm.data.AuthManager.Account curUser = PulseWaApp.auth().getCurrentUser();
+        boolean canAr = curUser == null || "dev".equals(curUser.role) || curUser.canAutoReply;
+        boolean canBr = curUser == null || "dev".equals(curUser.role) || curUser.canBroadcast;
+
+        View btnAddAr = v.findViewById(R.id.btnAddAutoReply);
+        btnAddAr.setEnabled(canAr);
+        btnAddAr.setAlpha(canAr ? 1f : 0.45f);
+        swArMaster.setEnabled(canAr);
+        btnAddAr.setOnClickListener(x -> showAddAutoReplyDialog());
         v.findViewById(R.id.btnTestAr).setOnClickListener(x -> testAutoReply());
 
         loadTemplates();
@@ -91,7 +99,10 @@ public class ShareFragment extends Fragment {
         etLink.addTextChangedListener(watcher);
         etBody.addTextChangedListener(watcher);
 
-        v.findViewById(R.id.btnSystemShare).setOnClickListener(x -> shareViaAndroidSheet());
+        View btnSysShare = v.findViewById(R.id.btnSystemShare);
+        btnSysShare.setEnabled(canBr);
+        btnSysShare.setAlpha(canBr ? 1f : 0.45f);
+        btnSysShare.setOnClickListener(x -> shareViaAndroidSheet());
         v.findViewById(R.id.btnAddTemplate).setOnClickListener(x -> showAddTemplateDialog());
 
         return v;

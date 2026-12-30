@@ -67,8 +67,10 @@ import {
   admitStudent,
   recordFeePayment,
   addMonthlyFeeDue,
+  updateStudent,
   deleteStudent,
   createExam,
+  updateExam,
   recordExamAlertSent,
   deleteExam,
 } from './tuition.js';
@@ -811,6 +813,16 @@ app.post('/api/tuition/fees/add-cycle', requireAuth, async (req, res) => {
   res.json({ updated: count });
 });
 
+app.patch('/api/tuition/students/:id', requireAuth, async (req, res) => {
+  try {
+    const updated = await updateStudent(req.params.id, req.body || {});
+    io.emit('crm:tuition_refresh', {});
+    res.json(updated);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 app.delete('/api/tuition/students/:id', requireAuth, async (req, res) => {
   await deleteStudent(req.params.id);
   io.emit('crm:tuition_refresh', {});
@@ -855,6 +867,16 @@ app.post('/api/tuition/exams', requireAuth, async (req, res) => {
   }
 });
 
+app.patch('/api/tuition/exams/:id', requireAuth, async (req, res) => {
+  try {
+    const updated = await updateExam(req.params.id, req.body || {});
+    io.emit('crm:tuition_refresh', {});
+    res.json(updated);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 app.delete('/api/tuition/exams/:id', requireAuth, async (req, res) => {
   await deleteExam(req.params.id);
   io.emit('crm:tuition_refresh', {});
@@ -870,6 +892,11 @@ app.post('/api/tuition/alerts/send', requireAuth, async (req, res) => {
     const examId = req.body?.examId || null;
     const inst = getInstitute();
     const snap = getTuitionSnapshot();
+
+    const exam = examId ? snap.exams.find((e) => e.id === examId) : null;
+    if (type === 'exam' && !exam) {
+      return res.status(400).json({ error: 'Selected exam was not found.' });
+    }
 
     let targets = [];
     if (studentId) {
@@ -889,7 +916,6 @@ app.post('/api/tuition/alerts/send', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Connect WhatsApp Web first, or use wa.me links.' });
     }
 
-    const exam = examId ? snap.exams.find((e) => e.id === examId) : null;
     const results = [];
 
     for (let i = 0; i < targets.length; i++) {
@@ -898,10 +924,14 @@ app.post('/api/tuition/alerts/send', requireAuth, async (req, res) => {
       let msg = '';
       if (type === 'fee_due') {
         msg = `Fee Reminder - ${inst.name}\n\nDear ${s.parentName || 'Parent'},\nTuition fee of Rs. ${Number(s.feesDue || 0).toLocaleString('en-IN')} is due for ${s.studentName} (${s.batchName}).\nDue Date: ${s.dueDate || 'Soon'}\n${inst.upiId ? `UPI ID: ${inst.upiId}\n` : ''}Kindly share the payment screenshot once paid.\nThank you, ${inst.teacherName || inst.name}`;
-      } else if (type === 'exam' && exam) {
+      } else if (type === 'exam') {
         msg = `Exam Alert - ${inst.name}\n\nDear ${s.parentName || 'Parent'} / ${s.studentName},\nUpcoming Test: *${exam.title}*\nSubject: ${exam.subject || s.batchName}\nDate: ${exam.date}\nTime: ${exam.time}\n${exam.room ? `Room: ${exam.room}\n` : ''}Max Marks: ${exam.maxMarks}\nSyllabus: ${exam.syllabus || 'As taught in class'}\n\nPlease arrive 10 minutes early.\n- ${inst.teacherName || inst.name}`;
       } else {
         const gLink = batch?.groupLink || req.body?.customLink || '';
+        if (!gLink) {
+          results.push({ studentId: s.id, studentName: s.studentName, parentPhone: s.parentPhone, batchName: s.batchName, ok: false, error: 'No group link set for this batch', waLink: '', message: '' });
+          continue;
+        }
         msg = `WhatsApp Batch Group Invite - ${inst.name}\n\nDear ${s.parentName || 'Parent'} / ${s.studentName},\nPlease join the official *${s.batchName}* WhatsApp group for class timings, notes & updates:\n${gLink}\n\nSchedule: ${batch?.schedule || 'As notified'}\n- ${inst.teacherName || inst.name}`;
       }
 
@@ -939,7 +969,7 @@ app.post('/api/tuition/alerts/send', requireAuth, async (req, res) => {
       io.emit('crm:tuition_refresh', {});
     }
 
-    res.json({ type, method, count: results.length, results });
+    res.json({ type, method, count: results.length, sentOk: results.filter((r) => r.ok).length, results });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -947,6 +977,19 @@ app.post('/api/tuition/alerts/send', requireAuth, async (req, res) => {
 
 app.use((_req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+});
+
+io.use((socket, next) => {
+  const token = String(socket.handshake?.auth?.token || socket.handshake?.query?.token || '').trim();
+  const sess = getSession(token);
+  if (sess) {
+    const u = findUserById(sess.userId);
+    if (u && u.active !== false) {
+      socket.user = publicUser(u);
+      return next();
+    }
+  }
+  return next(new Error('unauthorized'));
 });
 
 io.on('connection', (socket) => {

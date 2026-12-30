@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -19,6 +20,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.pulsewa.crm.data.CrmRepository;
 import com.pulsewa.crm.data.PdfGenerator;
 import com.pulsewa.crm.data.TuitionRepository;
+import com.pulsewa.crm.ui.EdgeToEdgeUtil;
 
 import java.io.File;
 import java.util.List;
@@ -33,6 +35,7 @@ public class TuitionActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_tuition);
+        EdgeToEdgeUtil.applySystemBarPadding(this);
 
         tvSummary = findViewById(R.id.tvTuitionSummary);
         listContainer = findViewById(R.id.tuitionListContainer);
@@ -44,9 +47,9 @@ public class TuitionActivity extends AppCompatActivity {
 
         findViewById(R.id.btnTuitionBack).setOnClickListener(v -> finish());
         findViewById(R.id.btnAdmitStudent).setOnClickListener(v -> showAdmitDialog());
-        findViewById(R.id.btnExportStudentsPdf).setOnClickListener(v -> exportRosterPdf("all"));
+        findViewById(R.id.btnExportStudentsPdf).setOnClickListener(v -> showBatchPdfChooser());
         findViewById(R.id.btnAddExam).setOnClickListener(v -> showAddExamDialog());
-        findViewById(R.id.btnAddBatch).setOnClickListener(v -> showAddBatchDialog());
+        findViewById(R.id.btnAddBatch).setOnClickListener(v -> showBatchDialog(null));
 
         tabStu.setOnClickListener(v -> setTab("students"));
         tabFees.setOnClickListener(v -> setTab("fees"));
@@ -80,21 +83,34 @@ public class TuitionActivity extends AppCompatActivity {
         listContainer.removeAllViews();
 
         if ("students".equals(activeTab)) {
+            addInlineActionRow("+ Add Monthly Fee Due", () -> new AlertDialog.Builder(this)
+                    .setTitle("Add Monthly Fee Cycle?")
+                    .setMessage("Adds 1 month's tuition fee due to every student.")
+                    .setPositiveButton("Add Dues", (d, w) -> {
+                        int n = repo.addMonthlyFeeDue("all");
+                        render();
+                        Toast.makeText(this, "Added monthly fee to " + n + " students", Toast.LENGTH_SHORT).show();
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show());
+
             for (TuitionRepository.Student s : repo.students) {
+                TuitionRepository.Batch b = repo.findBatch(s.batchId);
                 addCard(
                         s.studentName + " (" + s.rollNo + ")",
-                        repo.batchName(s.batchId) + " · Parent: " + s.parentName + " · " + s.parentPhone,
+                        repo.batchName(s.batchId) + " · Parent: " + (s.parentName.isEmpty() ? "-" : s.parentName) + " · " + s.parentPhone,
                         "Fee: " + CrmRepository.formatINR(s.monthlyFee) + "/mo · Due: " + (s.feesDue > 0 ? CrmRepository.formatINR(s.feesDue) : "PAID"),
                         s.feesDue > 0 ? "Pay & Receipt" : "Group Link",
                         () -> {
                             if (s.feesDue > 0) showPayDialog(s);
-                            else openWa(s.parentPhone, repo.buildGroupLinkMessage(repo.findBatch(s.batchId), s));
+                            else openWa(s.parentPhone, repo.buildGroupLinkMessage(b, s));
                         },
-                        s.feesDue > 0 ? "Fee Alert" : "PDF Roster",
+                        s.feesDue > 0 ? "Fee Alert" : "Remove",
                         () -> {
                             if (s.feesDue > 0) openWa(s.parentPhone, repo.buildFeeReminder(s));
-                            else exportRosterPdf(s.batchId);
-                        }
+                            else confirmDelete("Remove " + s.studentName + "?", () -> { repo.deleteStudent(s.id); render(); });
+                        },
+                        () -> confirmDelete("Remove " + s.studentName + "?", () -> { repo.deleteStudent(s.id); render(); })
                 );
             }
         } else if ("fees".equals(activeTab)) {
@@ -109,7 +125,8 @@ public class TuitionActivity extends AppCompatActivity {
                         "Record Payment",
                         () -> showPayDialog(s),
                         "Send Fee Alert",
-                        () -> openWa(s.parentPhone, repo.buildFeeReminder(s))
+                        () -> openWa(s.parentPhone, repo.buildFeeReminder(s)),
+                        null
                 );
             }
             if (count == 0) addNote("All tuition fees are paid!");
@@ -118,7 +135,7 @@ public class TuitionActivity extends AppCompatActivity {
                 addCard(
                         e.title,
                         repo.batchName(e.batchId) + " · " + e.date + " · " + e.time,
-                        "Marks: " + e.maxMarks + " · Syllabus: " + e.syllabus,
+                        "Marks: " + e.maxMarks + " · Syllabus: " + (e.syllabus.isEmpty() ? "As taught" : e.syllabus),
                         "Send Exam Alert",
                         () -> {
                             List<TuitionRepository.Student> list = repo.filterStudents(e.batchId);
@@ -128,16 +145,19 @@ public class TuitionActivity extends AppCompatActivity {
                             }
                             showBatchWaChooser("Exam Alert: " + e.title, list, s -> repo.buildExamAlert(e, s));
                         },
-                        null, null
+                        "Delete",
+                        () -> confirmDelete("Delete exam \"" + e.title + "\"?", () -> { repo.deleteExam(e.id); render(); }),
+                        null
                 );
             }
+            if (repo.exams.isEmpty()) addNote("No exams scheduled yet. Tap + Exam above.");
         } else if ("batches".equals(activeTab)) {
             for (TuitionRepository.Batch b : repo.batches) {
                 List<TuitionRepository.Student> members = repo.filterStudents(b.id);
                 addCard(
                         b.name + " (" + members.size() + " students)",
                         b.subject + " · " + b.schedule + " · " + CrmRepository.formatINR(b.monthlyFee) + "/mo",
-                        b.groupLink.isEmpty() ? "No group link set" : b.groupLink,
+                        b.groupLink.isEmpty() ? "No group link set — long-press or edit" : b.groupLink,
                         "Send Group Link",
                         () -> {
                             if (members.isEmpty()) {
@@ -146,11 +166,20 @@ public class TuitionActivity extends AppCompatActivity {
                                 showBatchWaChooser("Send " + b.name + " Link", members, s -> repo.buildGroupLinkMessage(b, s));
                             }
                         },
-                        "Batch PDF",
-                        () -> exportRosterPdf(b.id)
+                        "Edit / PDF",
+                        () -> new AlertDialog.Builder(this)
+                                .setTitle(b.name)
+                                .setItems(new String[]{"Edit Batch & Group Link", "Export Batch Roster PDF", "Delete Batch"}, (d, which) -> {
+                                    if (which == 0) showBatchDialog(b);
+                                    else if (which == 1) exportRosterPdf(b.id);
+                                    else confirmDelete("Delete batch " + b.name + "?", () -> { repo.deleteBatch(b.id); render(); });
+                                })
+                                .show(),
+                        () -> showBatchDialog(b)
                 );
             }
         } else if ("receipts".equals(activeTab)) {
+            addInlineActionRow("Edit Institute Profile (for PDFs)", this::showInstituteDialog);
             for (TuitionRepository.Receipt r : repo.receipts) {
                 addCard(
                         r.receiptNo + " · " + r.studentName,
@@ -164,10 +193,22 @@ public class TuitionActivity extends AppCompatActivity {
                             for (TuitionRepository.Student x : repo.students) if (x.id.equals(r.studentId)) s = x;
                             TuitionRepository.Batch b = s == null ? null : repo.findBatch(s.batchId);
                             openWa(r.parentPhone, repo.buildAdmissionMessage(r, b));
-                        }
+                        },
+                        null
                 );
             }
         }
+    }
+
+    private void addInlineActionRow(String label, Runnable action) {
+        Button b = new Button(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        b.setText(label);
+        b.setTextSize(12f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 0, 0, 12);
+        b.setLayoutParams(lp);
+        b.setOnClickListener(v -> action.run());
+        listContainer.addView(b);
     }
 
     private void addNote(String msg) {
@@ -178,7 +219,19 @@ public class TuitionActivity extends AppCompatActivity {
         listContainer.addView(tv);
     }
 
-    private void addCard(String title, String sub, String body, String btn1Label, Runnable btn1, String btn2Label, Runnable btn2) {
+    private void confirmDelete(String title, Runnable onConfirm) {
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setPositiveButton("Delete", (d, w) -> {
+                    onConfirm.run();
+                    Toast.makeText(this, "Removed", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void addCard(String title, String sub, String body, String btn1Label, Runnable btn1,
+                         String btn2Label, Runnable btn2, Runnable onLongPress) {
         View card = LayoutInflater.from(this).inflate(R.layout.item_account, listContainer, false);
         TextView tvName = card.findViewById(R.id.tvAccName);
         TextView tvMeta = card.findViewById(R.id.tvAccMeta);
@@ -198,16 +251,38 @@ public class TuitionActivity extends AppCompatActivity {
         if (btn2Label != null && btn2 != null) {
             b2.setVisibility(View.VISIBLE);
             b2.setText(btn2Label);
-            b2.setTextColor(getColor(R.color.ink_2));
+            b2.setTextColor("Delete".equals(btn2Label) || "Remove".equals(btn2Label)
+                    ? getColor(R.color.danger) : getColor(R.color.ink_2));
             b2.setOnClickListener(v -> btn2.run());
         } else {
             b2.setVisibility(View.GONE);
+        }
+
+        if (onLongPress != null) {
+            card.setOnLongClickListener(v -> {
+                onLongPress.run();
+                return true;
+            });
         }
         listContainer.addView(card);
     }
 
     private interface MsgBuilder {
         String build(TuitionRepository.Student s);
+    }
+
+    private void showBatchPdfChooser() {
+        TuitionRepository repo = PulseWaApp.tuition();
+        String[] opts = new String[repo.batches.size() + 1];
+        opts[0] = "All Batches (" + repo.students.size() + " students)";
+        for (int i = 0; i < repo.batches.size(); i++) {
+            TuitionRepository.Batch b = repo.batches.get(i);
+            opts[i + 1] = b.name + " (" + repo.filterStudents(b.id).size() + " students)";
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Export Students Roster PDF")
+                .setItems(opts, (d, which) -> exportRosterPdf(which == 0 ? "all" : repo.batches.get(which - 1).id))
+                .show();
     }
 
     private void showBatchWaChooser(String title, List<TuitionRepository.Student> list, MsgBuilder builder) {
@@ -227,6 +302,10 @@ public class TuitionActivity extends AppCompatActivity {
 
     private void showAdmitDialog() {
         TuitionRepository repo = PulseWaApp.tuition();
+        if (repo.batches.isEmpty()) {
+            Toast.makeText(this, "Create a batch first using + Batch Link", Toast.LENGTH_SHORT).show();
+            return;
+        }
         View view = LayoutInflater.from(this).inflate(R.layout.dialog_admit_student, null);
         EditText etStu = view.findViewById(R.id.etAdmitStudent);
         EditText etParent = view.findViewById(R.id.etAdmitParent);
@@ -242,14 +321,25 @@ public class TuitionActivity extends AppCompatActivity {
         spBatch.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, bNames));
         spMode.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"UPI", "Cash", "Bank Transfer"}));
 
+        spBatch.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View v, int pos, long id) {
+                TuitionRepository.Batch sel = repo.batches.get(pos);
+                long adm = parseLong(etAdmFee.getText().toString(), 500);
+                etMoFee.setText(String.valueOf(sel.monthlyFee));
+                etPaid.setText(String.valueOf(adm + sel.monthlyFee));
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
+
         new AlertDialog.Builder(this)
                 .setTitle("New Student Admission")
                 .setView(view)
                 .setPositiveButton("Admit & Receipt", (d, w) -> {
                     String sName = etStu.getText().toString().trim();
                     String pPhone = etPhone.getText().toString().trim();
-                    if (sName.isEmpty() || pPhone.isEmpty()) {
-                        Toast.makeText(this, "Enter student name & parent WhatsApp number", Toast.LENGTH_SHORT).show();
+                    if (sName.isEmpty() || pPhone.replaceAll("\\D", "").length() < 8) {
+                        Toast.makeText(this, "Enter valid student name & parent WhatsApp number", Toast.LENGTH_SHORT).show();
                         return;
                     }
                     TuitionRepository.Batch b = repo.batches.get(Math.max(0, spBatch.getSelectedItemPosition()));
@@ -265,18 +355,28 @@ public class TuitionActivity extends AppCompatActivity {
     }
 
     private void showPayDialog(TuitionRepository.Student s) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(40, 20, 40, 10);
+
         EditText etAmt = new EditText(this);
         etAmt.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        etAmt.setHint("Amount received (Rs.)");
         etAmt.setText(String.valueOf(s.feesDue > 0 ? s.feesDue : s.monthlyFee));
-        etAmt.setPadding(40, 28, 40, 28);
+
+        Spinner spMode = new Spinner(this);
+        spMode.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"UPI", "Cash", "Bank Transfer"}));
+
+        box.addView(etAmt);
+        box.addView(spMode);
+
         new AlertDialog.Builder(this)
                 .setTitle("Record Fee · " + s.studentName)
-                .setMessage("Enter amount received (Rs.):")
-                .setView(etAmt)
+                .setView(box)
                 .setPositiveButton("Save & Receipt", (d, w) -> {
                     long amt = parseLong(etAmt.getText().toString(), s.feesDue);
                     if (amt <= 0) return;
-                    TuitionRepository.Receipt r = PulseWaApp.tuition().recordPayment(s, amt, "UPI");
+                    TuitionRepository.Receipt r = PulseWaApp.tuition().recordPayment(s, amt, spMode.getSelectedItem().toString());
                     render();
                     showReceiptSuccess(r, PulseWaApp.tuition().findBatch(s.batchId));
                 })
@@ -316,7 +416,7 @@ public class TuitionActivity extends AppCompatActivity {
                 .show();
     }
 
-    private void showAddBatchDialog() {
+    private void showBatchDialog(TuitionRepository.Batch existing) {
         TuitionRepository repo = PulseWaApp.tuition();
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -327,16 +427,49 @@ public class TuitionActivity extends AppCompatActivity {
         EditText etFee = makeInput("Monthly Fee (Rs.)");
         etFee.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         EditText etLink = makeInput("WhatsApp Group Link (https://chat.whatsapp.com/...)");
+        if (existing != null) {
+            etName.setText(existing.name);
+            etSubj.setText(existing.subject);
+            etSched.setText(existing.schedule);
+            etFee.setText(String.valueOf(existing.monthlyFee));
+            etLink.setText(existing.groupLink);
+        }
         box.addView(etName); box.addView(etSubj); box.addView(etSched); box.addView(etFee); box.addView(etLink);
 
         new AlertDialog.Builder(this)
-                .setTitle("Add Batch & Group Link")
+                .setTitle(existing == null ? "Add Batch & Group Link" : "Edit " + existing.name)
                 .setView(box)
                 .setPositiveButton("Save Batch", (d, w) -> {
                     if (etName.getText().toString().trim().isEmpty()) return;
-                    repo.addOrUpdateBatch(null, etName.getText().toString(), etSubj.getText().toString(), etSched.getText().toString(), parseLong(etFee.getText().toString(), 2000), etLink.getText().toString());
+                    repo.addOrUpdateBatch(existing == null ? null : existing.id, etName.getText().toString(),
+                            etSubj.getText().toString(), etSched.getText().toString(),
+                            parseLong(etFee.getText().toString(), 2000), etLink.getText().toString());
                     setTab("batches");
                     Toast.makeText(this, "Batch saved", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showInstituteDialog() {
+        TuitionRepository repo = PulseWaApp.tuition();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(40, 20, 40, 10);
+        EditText etName = makeInput("Institute / Tuition Name"); etName.setText(repo.institute.name);
+        EditText etTeacher = makeInput("Teacher Name"); etTeacher.setText(repo.institute.teacherName);
+        EditText etPhone = makeInput("Phone"); etPhone.setText(repo.institute.phone);
+        EditText etAddr = makeInput("Address"); etAddr.setText(repo.institute.address);
+        EditText etUpi = makeInput("UPI ID"); etUpi.setText(repo.institute.upiId);
+        box.addView(etName); box.addView(etTeacher); box.addView(etPhone); box.addView(etAddr); box.addView(etUpi);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Institute Profile (PDF Header)")
+                .setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    repo.updateInstitute(etName.getText().toString(), etTeacher.getText().toString(),
+                            etPhone.getText().toString(), etAddr.getText().toString(), etUpi.getText().toString());
+                    Toast.makeText(this, "Institute info saved", Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
@@ -387,7 +520,8 @@ public class TuitionActivity extends AppCompatActivity {
 
     private long parseLong(String s, long fallback) {
         try {
-            return Long.parseLong(s.trim());
+            long val = Long.parseLong(s.trim());
+            return Math.max(0, val);
         } catch (Exception e) {
             return fallback;
         }

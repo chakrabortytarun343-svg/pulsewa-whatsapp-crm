@@ -52,7 +52,8 @@ public class BarChartView extends View {
     }
 
     private float sp(float v) {
-        return v * getResources().getDisplayMetrics().scaledDensity;
+        return android.util.TypedValue.applyDimension(
+                android.util.TypedValue.COMPLEX_UNIT_SP, v, getResources().getDisplayMetrics());
     }
 
     @Override
