@@ -39,7 +39,7 @@
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Priya Nair"
+                android:text="Contact"
                 android:textColor="@color/ink"
                 android:textSize="14.5sp"
                 android:textStyle="bold" />

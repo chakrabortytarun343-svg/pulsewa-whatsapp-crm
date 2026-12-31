@@ -54,6 +54,25 @@ export function verifyPassword(password, salt, expectedHash) {
   return crypto.timingSafeEqual(derived, expected);
 }
 
+const ALLOWED_SIG_MIME = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/;
+const MAX_SIG_BYTES = 500 * 1024; // 500 KB decoded cap
+
+export function validateSignatureDataUrl(raw) {
+  if (raw === '' || raw === null || raw === undefined) return '';
+  const str = String(raw).trim();
+  if (!str) return '';
+  const match = ALLOWED_SIG_MIME.exec(str);
+  if (!match) {
+    throw new Error('Signature must be a PNG, JPG, or WebP image.');
+  }
+  const buf = Buffer.from(match[2], 'base64');
+  if (!buf.length || buf.length > MAX_SIG_BYTES) {
+    throw new Error('Signature image must be smaller than 500 KB.');
+  }
+  const mime = match[1] === 'jpg' ? 'jpeg' : match[1];
+  return `data:image/${mime};base64,${buf.toString('base64')}`;
+}
+
 export function publicUser(u) {
   if (!u) return null;
   const role = normalizeRole(u.role);
@@ -66,6 +85,9 @@ export function publicUser(u) {
     id: u.id,
     username: u.username,
     displayName: u.displayName || u.username,
+    address: u.address || '',
+    signatureDataUrl: u.signatureDataUrl || '',
+    hasSignature: Boolean(u.signatureDataUrl),
     role,
     active: u.active !== false,
     teamId: u.teamId || '',

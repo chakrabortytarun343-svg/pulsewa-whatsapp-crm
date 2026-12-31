@@ -594,16 +594,17 @@
         <section class="view" id="view-tuition">
           <div class="kpi-grid" id="tuitionKpiGrid"></div>
 
-          <div class="section-toolbar" style="flex-wrap:wrap;gap:10px">
+          <div class="section-toolbar" style="flex-wrap:wrap;gap:12px">
             <div class="segmented" id="tuitionSubTabs">
               <button data-ttab="students" class="active">Students</button>
               <button data-ttab="fees">Fees Due</button>
+              <button data-ttab="classfees">Class Fees</button>
               <button data-ttab="exams">Exam Alerts</button>
               <button data-ttab="batches">Batch Links</button>
               <button data-ttab="receipts">Receipts</button>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <select id="tuitionBatchFilter" style="width:auto;min-width:160px;font-size:12.5px">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+              <select id="tuitionBatchFilter" style="width:auto;min-width:170px">
                 <option value="all">All Batches</option>
               </select>
               <button class="btn btn-ghost btn-sm" id="downloadRosterPdfBtn">Students PDF</button>
@@ -611,7 +612,7 @@
             </div>
           </div>
 
-          <div id="tuitionAlertsOut" class="panel hidden" style="margin-bottom:14px"></div>
+          <div id="tuitionAlertsOut" class="panel hidden" style="margin-bottom:16px"></div>
 
           <!-- Sub-tab: Students -->
           <div id="ttab-students" class="panel">
@@ -628,7 +629,7 @@
                   <tr>
                     <th>Roll / Student</th>
                     <th>Parent &amp; WhatsApp</th>
-                    <th>Batch</th>
+                    <th>Class / Batch</th>
                     <th class="num">Fee / Mo</th>
                     <th class="num">Due</th>
                     <th>Actions</th>
@@ -646,12 +647,24 @@
                 <h2>Pending Fees Due</h2>
                 <p class="panel-sub">Record payments (auto-generates receipt PDF) or send WhatsApp reminders</p>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <div style="display:flex;gap:10px;flex-wrap:wrap">
                 <button class="btn btn-ghost btn-sm" id="addFeeCycleBtn2">+ Monthly Cycle</button>
                 <button class="btn btn-primary btn-sm" id="sendAllFeeAlertsBtn">Send Fee Alerts (Batch)</button>
               </div>
             </div>
             <div id="tuitionFeesList" class="ar-list"></div>
+          </div>
+
+          <!-- Sub-tab: Class-Wise Fee & Subject -->
+          <div id="ttab-classfees" class="panel hidden">
+            <div class="panel-head">
+              <div>
+                <h2>Class-Wise Tuition Fee &amp; Subject</h2>
+                <p class="panel-sub">Set your fees per class and subject — auto-fills during student admission</p>
+              </div>
+              <button class="btn btn-primary btn-sm" id="openClassFeeModalBtn">+ Add Class Fee</button>
+            </div>
+            <div id="tuitionClassFeesList" class="ar-list"></div>
           </div>
 
           <!-- Sub-tab: Exam Alerts -->
@@ -684,7 +697,7 @@
               <div class="panel-head">
                 <div>
                   <h2>Admission &amp; Fee Receipts</h2>
-                  <p class="panel-sub">Official PDF receipts ready to print or share on WhatsApp</p>
+                  <p class="panel-sub">Official PDF receipts with your account name, address &amp; signature</p>
                 </div>
               </div>
               <div id="tuitionReceiptsList" class="ar-list"></div>
@@ -692,15 +705,15 @@
             <div class="panel">
               <div class="panel-head">
                 <div>
-                  <h2>Institute Profile (for PDFs)</h2>
-                  <p class="panel-sub">Shown on receipts, roster PDFs &amp; fee reminders</p>
+                  <h2>Institute Profile (Optional Header)</h2>
+                  <p class="panel-sub">Receipts automatically use your account name, address &amp; signature; fill these to override header info</p>
                 </div>
               </div>
               <form id="instituteForm" class="form-stack">
-                <label class="field"><span>Tuition / Institute Name</span><input type="text" name="name" required /></label>
-                <label class="field"><span>Teacher Name</span><input type="text" name="teacherName" /></label>
-                <label class="field"><span>Contact Phone</span><input type="text" name="phone" /></label>
-                <label class="field"><span>Address</span><input type="text" name="address" /></label>
+                <label class="field"><span>Tuition / Institute Name</span><input type="text" name="name" placeholder="Optional coaching center name" /></label>
+                <label class="field"><span>Teacher Name</span><input type="text" name="teacherName" placeholder="Defaults to issuing account name" /></label>
+                <label class="field"><span>Contact Phone</span><input type="text" name="phone" placeholder="+91 …" /></label>
+                <label class="field"><span>Address</span><input type="text" name="address" placeholder="Defaults to account address" /></label>
                 <label class="field"><span>UPI ID (shown on Fee Alerts &amp; Receipts)</span><input type="text" name="upiId" placeholder="name@upi" /></label>
                 <button type="submit" class="btn btn-primary btn-sm">Save Institute Info</button>
               </form>
@@ -845,7 +858,7 @@
     </div>
   </div>
 
-  <!-- Modal: My Account (Profile & Password) -->
+  <!-- Modal: My Account (Profile, Address, Signature & Password) -->
   <div class="modal-backdrop hidden" id="myAccountModal">
     <div class="modal">
       <div class="modal-head">
@@ -855,23 +868,45 @@
       <div id="myAccountSummary" class="my-acc-summary"></div>
       <form id="myAccountForm" class="form-stack">
         <label class="field">
-          <span>Display Name</span>
-          <input type="text" name="displayName" id="myAccDisplayName" required placeholder="Your display name" />
+          <span>Display Name (printed on receipts)</span>
+          <input type="text" name="displayName" id="myAccDisplayName" required placeholder="Your full name" />
         </label>
         <label class="field">
-          <span>Current Password (only to change password)</span>
-          <input type="password" name="currentPassword" id="myAccCurrentPw" autocomplete="current-password" placeholder="Leave blank to keep password" />
+          <span>Address (printed on receipts)</span>
+          <input type="text" name="address" id="myAccAddress" placeholder="Tuition / office address" />
         </label>
-        <label class="field">
-          <span>New Password</span>
-          <input type="password" name="newPassword" id="myAccNewPw" autocomplete="new-password" placeholder="Minimum 4 characters" />
-        </label>
-        <div class="form-actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn btn-ghost hidden" id="myAccOpenDevBtn">Developer Console</button>
-            <button type="button" class="btn btn-ghost" style="color:var(--danger)" id="myAccLogoutBtn">Sign Out</button>
+        <div class="field">
+          <span>Authorized Signature (PNG, JPG or WebP, max 500 KB)</span>
+          <div class="sig-upload-box">
+            <div class="sig-preview-wrap">
+              <img id="myAccSigImg" class="sig-preview-img hidden" alt="Signature preview" />
+              <span id="myAccSigEmpty" class="sig-preview-empty">No signature uploaded yet</span>
+            </div>
+            <div class="sig-actions">
+              <label class="btn btn-ghost btn-sm sig-file-btn">
+                Upload Signature
+                <input type="file" id="myAccSigFile" accept="image/png,image/jpeg,image/webp" class="hidden" />
+              </label>
+              <button type="button" class="btn btn-danger btn-sm hidden" id="myAccClearSigBtn">Remove</button>
+            </div>
           </div>
-          <div style="display:flex;gap:8px">
+        </div>
+        <div class="form-row-2">
+          <label class="field">
+            <span>Current Password</span>
+            <input type="password" name="currentPassword" id="myAccCurrentPw" autocomplete="current-password" placeholder="Only to change password" />
+          </label>
+          <label class="field">
+            <span>New Password</span>
+            <input type="password" name="newPassword" id="myAccNewPw" autocomplete="new-password" placeholder="Min. 4 characters" />
+          </label>
+        </div>
+        <div class="modal-foot-split">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="myAccOpenDevBtn">Developer Console</button>
+            <button type="button" class="btn btn-danger btn-sm" id="myAccLogoutBtn">Sign Out</button>
+          </div>
+          <div style="display:flex;gap:10px">
             <button type="button" class="btn btn-ghost" data-close="myAccountModal">Close</button>
             <button type="submit" class="btn btn-primary">Save Changes</button>
           </div>
@@ -880,7 +915,7 @@
     </div>
   </div>
 
-  <!-- Modal: Account Editor (Developer Console — username & password editable) -->
+  <!-- Modal: Account Editor (Developer Console — username, password & address editable) -->
   <div class="modal-backdrop hidden" id="accountModal">
     <div class="modal">
       <div class="modal-head">
@@ -905,8 +940,8 @@
         </div>
         <div class="form-row-2">
           <label class="field">
-            <span>Display Name</span>
-            <input type="text" name="displayName" required placeholder="Neha Verma" />
+            <span>Display Name (shown on receipts)</span>
+            <input type="text" name="displayName" required placeholder="Enter full name" />
           </label>
           <label class="field">
             <span>Assigned Team</span>
@@ -914,12 +949,16 @@
           </label>
         </div>
         <label class="field">
+          <span>Address (printed on admission &amp; fee receipts)</span>
+          <input type="text" name="address" id="accAddressInput" placeholder="Building, Street, City" />
+        </label>
+        <label class="field">
           <span id="accPasswordLabel">Password</span>
           <input type="password" name="password" id="accPasswordInput" placeholder="Minimum 4 characters" />
         </label>
         <label class="field">
           <span>Notes (internal)</span>
-          <input type="text" name="notes" placeholder="e.g., Morning batch coordinator" />
+          <input type="text" name="notes" placeholder="Optional internal note" />
         </label>
         <div class="field" id="accPermsBox">
           <span>Feature Permissions</span>
@@ -992,7 +1031,7 @@
         <div class="form-row-2">
           <label class="field">
             <span>Full name</span>
-            <input type="text" name="name" required placeholder="Asha Kulkarni" />
+            <input type="text" name="name" required placeholder="Contact full name" />
           </label>
           <label class="field">
             <span>Company</span>
@@ -1113,15 +1152,27 @@
       </div>
       <form id="admitForm" class="form-stack">
         <div class="form-row-2">
-          <label class="field"><span>Student Name</span><input type="text" name="studentName" required placeholder="Aarav Sharma" /></label>
-          <label class="field"><span>Parent / Guardian</span><input type="text" name="parentName" placeholder="Rajesh Sharma" /></label>
+          <label class="field"><span>Student Name</span><input type="text" name="studentName" required placeholder="Student full name" /></label>
+          <label class="field"><span>Parent / Guardian</span><input type="text" name="parentName" placeholder="Parent / guardian name" /></label>
         </div>
         <div class="form-row-2">
           <label class="field"><span>Parent WhatsApp Phone</span><input type="tel" name="parentPhone" required placeholder="+91 98200 12345" /></label>
           <label class="field"><span>Student Phone (optional)</span><input type="tel" name="studentPhone" placeholder="+91 …" /></label>
         </div>
         <div class="form-row-2">
-          <label class="field"><span>Class / Batch</span><select name="batchId" id="admitBatchSelect"></select></label>
+          <label class="field"><span>Class Fee &amp; Subject (auto-fill)</span><select name="classFeeId" id="admitClassFeeSelect"><option value="">Custom / Manual entry</option></select></label>
+          <label class="field"><span>Batch Group (optional)</span><select name="batchId" id="admitBatchSelect"><option value="">No batch assigned</option></select></label>
+        </div>
+        <div class="form-row-2">
+          <label class="field"><span>Class Name</span><input type="text" name="className" id="admitClassName" placeholder="e.g., Class 10" /></label>
+          <label class="field"><span>Subject</span><input type="text" name="subject" id="admitSubject" placeholder="e.g., Mathematics" /></label>
+        </div>
+        <div class="form-row-2">
+          <label class="field"><span>Admission Fee (₹)</span><input type="number" name="admissionFee" id="admitAdmFee" min="0" value="0" /></label>
+          <label class="field"><span>Monthly Fee (₹)</span><input type="number" name="monthlyFee" id="admitMonthlyFee" min="0" value="0" /></label>
+        </div>
+        <div class="form-row-2">
+          <label class="field"><span>Amount Paid Now (₹)</span><input type="number" name="amountPaid" id="admitPaidNow" min="0" value="0" /></label>
           <label class="field"><span>Payment Mode</span>
             <select name="paymentMode">
               <option value="UPI">UPI</option>
@@ -1130,12 +1181,7 @@
             </select>
           </label>
         </div>
-        <div class="form-row-2">
-          <label class="field"><span>Admission Fee (₹)</span><input type="number" name="admissionFee" id="admitAdmFee" min="0" value="500" /></label>
-          <label class="field"><span>Monthly Fee (₹)</span><input type="number" name="monthlyFee" id="admitMonthlyFee" min="0" value="2000" /></label>
-        </div>
-        <label class="field"><span>Amount Paid Now (₹)</span><input type="number" name="amountPaid" id="admitPaidNow" min="0" value="2500" /></label>
-        <label class="field"><span>Notes (optional)</span><input type="text" name="notes" placeholder="e.g., Joined for CBSE Board batch" /></label>
+        <label class="field"><span>Notes (optional)</span><input type="text" name="notes" placeholder="Optional admission note" /></label>
         <div class="form-actions">
           <button type="button" class="btn btn-ghost" data-close="admitModal">Cancel</button>
           <button type="submit" class="btn btn-primary">Admit &amp; Generate Receipt</button>
@@ -1223,6 +1269,32 @@
         <div class="form-actions">
           <button type="button" class="btn btn-ghost" data-close="batchModal">Cancel</button>
           <button type="submit" class="btn btn-primary">Save Batch</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add/Edit Class-Wise Tuition Fee & Subject -->
+  <div class="modal-backdrop hidden" id="classFeeModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="classFeeModalTitle">Add Class Fee &amp; Subject</h3>
+        <button class="icon-btn" data-close="classFeeModal">&times;</button>
+      </div>
+      <form id="classFeeForm" class="form-stack">
+        <input type="hidden" name="id" />
+        <div class="form-row-2">
+          <label class="field"><span>Class Name</span><input type="text" name="className" required placeholder="e.g., Class 10" /></label>
+          <label class="field"><span>Subject</span><input type="text" name="subject" required placeholder="e.g., Mathematics" /></label>
+        </div>
+        <div class="form-row-2">
+          <label class="field"><span>Monthly Tuition Fee (₹)</span><input type="number" name="monthlyFee" min="0" required placeholder="1500" /></label>
+          <label class="field"><span>Admission Fee (₹)</span><input type="number" name="admissionFee" min="0" value="0" placeholder="0" /></label>
+        </div>
+        <label class="field"><span>Notes (optional)</span><input type="text" name="notes" placeholder="e.g., Includes weekly mock test" /></label>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close="classFeeModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Class Fee</button>
         </div>
       </form>
     </div>

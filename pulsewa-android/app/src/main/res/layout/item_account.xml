@@ -2,10 +2,10 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="10dp"
+    android:layout_marginBottom="12dp"
     android:background="@drawable/bg_card"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="16dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -27,9 +27,10 @@
                     android:id="@+id/tvAccName"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Aarav (@agent)"
+                    android:lineSpacingExtra="2dp"
+                    android:text="Account"
                     android:textColor="@color/ink"
-                    android:textSize="14sp"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
                 <TextView
                     android:id="@+id/tvAccRoleBadge"
@@ -37,21 +38,22 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:background="@color/accent_soft"
-                    android:paddingHorizontal="7dp"
-                    android:paddingVertical="2dp"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="3dp"
                     android:text="USER"
                     android:textColor="@color/accent_dark"
-                    android:textSize="10sp"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
             <TextView
                 android:id="@+id/tvAccMeta"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="Team: Main Campus · Active"
+                android:layout_marginTop="4dp"
+                android:lineSpacingExtra="2dp"
+                android:text="Team · Active"
                 android:textColor="@color/muted"
-                android:textSize="11.5sp" />
+                android:textSize="13sp" />
         </LinearLayout>
 
         <com.google.android.material.materialswitch.MaterialSwitch
@@ -64,47 +66,54 @@
         android:id="@+id/tvAccPerms"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="10dp"
         android:background="@drawable/bg_input"
-        android:padding="8dp"
+        android:lineSpacingExtra="3dp"
+        android:padding="11dp"
         android:textColor="@color/ink_2"
-        android:textSize="11.5sp" />
+        android:textSize="13sp" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="end"
+        android:layout_marginTop="10dp"
+        android:gravity="end|center_vertical"
         android:orientation="horizontal">
         <Button
             android:id="@+id/btnAccPromote"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
-            android:layout_height="34dp"
+            android:layout_height="wrap_content"
+            android:minHeight="42dp"
             android:minWidth="0dp"
-            android:paddingHorizontal="10dp"
+            android:paddingHorizontal="12dp"
             android:text="Make Admin"
+            android:textAllCaps="false"
             android:textColor="@color/accent"
-            android:textSize="12sp"
+            android:textSize="13.5sp"
             android:textStyle="bold" />
         <Button
             android:id="@+id/btnAccEdit"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
-            android:layout_height="34dp"
+            android:layout_height="wrap_content"
+            android:minHeight="42dp"
             android:minWidth="0dp"
-            android:paddingHorizontal="10dp"
+            android:paddingHorizontal="12dp"
             android:text="Edit"
-            android:textSize="12sp" />
+            android:textAllCaps="false"
+            android:textSize="13.5sp" />
         <Button
             android:id="@+id/btnAccDelete"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
-            android:layout_height="34dp"
+            android:layout_height="wrap_content"
+            android:minHeight="42dp"
             android:minWidth="0dp"
-            android:paddingHorizontal="10dp"
+            android:paddingHorizontal="12dp"
             android:text="Delete"
+            android:textAllCaps="false"
             android:textColor="@color/danger"
-            android:textSize="12sp" />
+            android:textSize="13.5sp" />
     </LinearLayout>
 </LinearLayout>

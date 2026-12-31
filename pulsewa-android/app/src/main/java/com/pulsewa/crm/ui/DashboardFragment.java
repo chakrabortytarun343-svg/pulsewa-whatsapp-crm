@@ -80,6 +80,77 @@ public class DashboardFragment extends Fragment {
         return v;
     }
 
+    private String pendingSigBase64 = null;
+    private android.widget.ImageView activeSigPreview = null;
+    private TextView activeSigEmpty = null;
+    private View activeSigRemoveBtn = null;
+
+    private final androidx.activity.result.ActivityResultLauncher<String> sigPickerLauncher =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.GetContent(), uri -> {
+                if (uri == null || getContext() == null) return;
+                try {
+                    String encoded = loadAndResizeSignature(uri);
+                    if (encoded == null) {
+                        android.widget.Toast.makeText(getContext(), "Could not read selected image", android.widget.Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    pendingSigBase64 = encoded;
+                    syncSigPreview(encoded);
+                    android.widget.Toast.makeText(getContext(), "Signature selected — tap Save to apply", android.widget.Toast.LENGTH_SHORT).show();
+                } catch (Exception e) {
+                    android.widget.Toast.makeText(getContext(), e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
+
+    private String loadAndResizeSignature(android.net.Uri uri) throws Exception {
+        try (java.io.InputStream is = requireContext().getContentResolver().openInputStream(uri)) {
+            if (is == null) return null;
+            android.graphics.Bitmap raw = android.graphics.BitmapFactory.decodeStream(is);
+            if (raw == null) return null;
+            int maxW = 560, maxH = 200;
+            float scale = Math.min(1f, Math.min(maxW / (float) raw.getWidth(), maxH / (float) raw.getHeight()));
+            int tw = Math.max(1, Math.round(raw.getWidth() * scale));
+            int th = Math.max(1, Math.round(raw.getHeight() * scale));
+            android.graphics.Bitmap scaled = (scale < 1f)
+                    ? android.graphics.Bitmap.createScaledBitmap(raw, tw, th, true)
+                    : raw;
+            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+            scaled.compress(android.graphics.Bitmap.CompressFormat.PNG, 95, baos);
+            if (baos.size() > 450 * 1024) {
+                baos.reset();
+                scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, baos);
+            }
+            if (scaled != raw) scaled.recycle();
+            raw.recycle();
+            if (baos.size() > 500 * 1024) {
+                throw new Exception("Signature image is too large (max 500 KB).");
+            }
+            return android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP);
+        }
+    }
+
+    private void syncSigPreview(String b64) {
+        if (activeSigPreview == null || activeSigEmpty == null || activeSigRemoveBtn == null) return;
+        if (b64 != null && !b64.trim().isEmpty()) {
+            try {
+                String raw = b64.contains(",") ? b64.substring(b64.indexOf(',') + 1) : b64;
+                byte[] bytes = android.util.Base64.decode(raw, android.util.Base64.DEFAULT);
+                android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                if (bmp != null) {
+                    activeSigPreview.setImageBitmap(bmp);
+                    activeSigPreview.setVisibility(View.VISIBLE);
+                    activeSigEmpty.setVisibility(View.GONE);
+                    activeSigRemoveBtn.setVisibility(View.VISIBLE);
+                    return;
+                }
+            } catch (Exception ignored) {}
+        }
+        activeSigPreview.setImageDrawable(null);
+        activeSigPreview.setVisibility(View.GONE);
+        activeSigEmpty.setVisibility(View.VISIBLE);
+        activeSigRemoveBtn.setVisibility(View.GONE);
+    }
+
     private void renderAccountBlock() {
         com.pulsewa.crm.data.AuthManager.Account u = PulseWaApp.auth().getCurrentUser();
         if (u == null) return;
@@ -109,7 +180,10 @@ public class DashboardFragment extends Fragment {
         tvDashModePill.setBackgroundResource(live ? R.drawable.bg_pill_live : R.drawable.bg_pill_demo);
         tvDashModePill.setTextColor(requireContext().getColor(live ? R.color.accent : R.color.amber));
 
-        tvAccMeta.setText("@" + u.username + " · Team: " + PulseWaApp.auth().teamName(u.teamId));
+        String meta = "@" + u.username + " · " + PulseWaApp.auth().teamName(u.teamId);
+        if (u.address != null && !u.address.isEmpty()) meta += " · " + u.address;
+        if (u.signatureBase64 != null && !u.signatureBase64.isEmpty()) meta += " · Signed";
+        tvAccMeta.setText(meta);
         btnDashTeam.setVisibility((isDev || isAdmin) ? View.VISIBLE : View.GONE);
         btnDashDevConsole.setVisibility(isDev ? View.VISIBLE : View.GONE);
     }
@@ -117,44 +191,47 @@ public class DashboardFragment extends Fragment {
     private void openMyAccountDialog() {
         com.pulsewa.crm.data.AuthManager.Account u = PulseWaApp.auth().getCurrentUser();
         if (u == null) return;
-        LinearLayout form = new LinearLayout(requireContext());
-        form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(48, 28, 48, 12);
+        View form = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_my_account, null);
 
-        TextView info = new TextView(requireContext());
-        info.setText("@" + u.username + " · " + u.role.toUpperCase(java.util.Locale.ROOT)
+        TextView tvMeta = form.findViewById(R.id.tvMyAccMeta);
+        tvMeta.setText("@" + u.username + " · " + u.role.toUpperCase(java.util.Locale.ROOT)
                 + " · Team: " + PulseWaApp.auth().teamName(u.teamId));
-        info.setTextColor(requireContext().getColor(R.color.muted));
-        info.setTextSize(12f);
-        info.setPadding(0, 0, 0, 16);
 
-        android.widget.EditText etDisplay = new android.widget.EditText(requireContext());
-        etDisplay.setHint("Display Name");
+        android.widget.EditText etDisplay = form.findViewById(R.id.etMyAccDisplay);
         etDisplay.setText(u.displayName);
 
-        android.widget.EditText etCurr = new android.widget.EditText(requireContext());
-        etCurr.setHint("Current Password (to change password)");
-        etCurr.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        android.widget.EditText etAddress = form.findViewById(R.id.etMyAccAddress);
+        etAddress.setText(u.address == null ? "" : u.address);
 
-        android.widget.EditText etNew = new android.widget.EditText(requireContext());
-        etNew.setHint("New Password (optional)");
-        etNew.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        android.widget.EditText etCurr = form.findViewById(R.id.etMyAccCurrentPw);
+        android.widget.EditText etNew = form.findViewById(R.id.etMyAccNewPw);
 
-        form.addView(info);
-        form.addView(etDisplay);
-        form.addView(etCurr);
-        form.addView(etNew);
+        activeSigPreview = form.findViewById(R.id.ivMyAccSigPreview);
+        activeSigEmpty = form.findViewById(R.id.tvMyAccSigEmpty);
+        activeSigRemoveBtn = form.findViewById(R.id.btnMyAccRemoveSig);
+        pendingSigBase64 = null;
+        syncSigPreview(u.signatureBase64);
 
-        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(requireContext())
+        form.findViewById(R.id.btnMyAccUploadSig).setOnClickListener(v -> sigPickerLauncher.launch("image/*"));
+        activeSigRemoveBtn.setOnClickListener(v -> {
+            pendingSigBase64 = "";
+            syncSigPreview("");
+            android.widget.Toast.makeText(requireContext(), "Signature will be removed on Save", android.widget.Toast.LENGTH_SHORT).show();
+        });
+
+        com.google.android.material.dialog.MaterialAlertDialogBuilder builder = DialogUi.styledBuilder(requireContext())
                 .setTitle("My Account")
                 .setView(form)
                 .setPositiveButton("Save", (d, w) -> {
                     try {
                         PulseWaApp.auth().updateOwnProfile(
                                 etDisplay.getText().toString(),
+                                etAddress.getText().toString(),
+                                pendingSigBase64,
                                 etCurr.getText().toString(),
                                 etNew.getText().toString()
                         );
+                        pendingSigBase64 = null;
                         renderAccountBlock();
                         android.widget.Toast.makeText(requireContext(), "Account updated", android.widget.Toast.LENGTH_SHORT).show();
                     } catch (Exception e) {

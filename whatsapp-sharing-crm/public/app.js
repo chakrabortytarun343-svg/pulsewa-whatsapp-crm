@@ -204,6 +204,26 @@ function switchView(view) {
   if (view === 'dev') refreshDevConsole();
 }
 
+let pendingSignatureDataUrl = undefined;
+
+function syncMyAccSigPreview(dataUrl) {
+  const img = $('#myAccSigImg');
+  const empty = $('#myAccSigEmpty');
+  const clearBtn = $('#myAccClearSigBtn');
+  if (!img || !empty || !clearBtn) return;
+  if (dataUrl) {
+    img.src = dataUrl;
+    img.classList.remove('hidden');
+    empty.classList.add('hidden');
+    clearBtn.classList.remove('hidden');
+  } else {
+    img.removeAttribute('src');
+    img.classList.add('hidden');
+    empty.classList.remove('hidden');
+    clearBtn.classList.add('hidden');
+  }
+}
+
 function renderDashAccountBlock() {
   const host = $('#dashAccountBlock');
   const u = state.user;
@@ -212,7 +232,10 @@ function renderDashAccountBlock() {
   const isDev = role === 'dev';
   const isAdmin = role === 'admin';
   const initial = String(u.displayName || u.username || 'U').trim().charAt(0).toUpperCase() || 'U';
-  const teamLabel = (state.teams || []).find((t) => t.id === u.teamId)?.name || 'Main Campus';
+  const teamLabel = (state.teams || []).find((t) => t.id === u.teamId)?.name || 'Main Team';
+  const metaParts = [`@${esc(u.username)}`, `Team: <strong>${esc(teamLabel)}</strong>`];
+  if (u.address) metaParts.push(esc(u.address));
+  if (u.hasSignature) metaParts.push('<span class="class-fee-badge">Signature saved</span>');
   host.innerHTML = `
     <div class="dash-acc-left">
       <div class="dash-acc-avatar">${esc(initial)}</div>
@@ -221,7 +244,7 @@ function renderDashAccountBlock() {
           <span>${esc(u.displayName || u.username)}</span>
           <span class="role-badge${isDev ? ' dev' : isAdmin ? ' admin' : ''}">${isDev ? 'DEV' : isAdmin ? 'ADMIN' : 'USER'}</span>
         </div>
-        <div class="dash-acc-meta">@${esc(u.username)} · Team: <strong>${esc(teamLabel)}</strong></div>
+        <div class="dash-acc-meta">${metaParts.join(' · ')}</div>
       </div>
     </div>
     <div class="dash-acc-actions">
@@ -255,8 +278,13 @@ function openMyAccountModal() {
     </div>
   `;
   $('#myAccDisplayName').value = u.displayName || u.username;
+  $('#myAccAddress').value = u.address || '';
   $('#myAccCurrentPw').value = '';
   $('#myAccNewPw').value = '';
+  const fileEl = $('#myAccSigFile');
+  if (fileEl) fileEl.value = '';
+  pendingSignatureDataUrl = undefined;
+  syncMyAccSigPreview(u.signatureDataUrl || '');
   $('#myAccOpenDevBtn')?.classList.toggle('hidden', !isDev);
   $('#myAccountModal').classList.remove('hidden');
 }
@@ -687,7 +715,7 @@ function renderDrawer() {
 
   const allTags = Object.keys(state.tagPalette);
   const currentTags = new Set(chat.tags || []);
-  const owners = state.settings.agents || ['Aarav', 'Neha', 'Kabir'];
+  const owners = (state.settings.agents && state.settings.agents.length) ? state.settings.agents : [state.user?.displayName || 'Teacher'];
 
   $('#drawerBody').innerHTML = `
     <label class="field">
@@ -969,9 +997,9 @@ function renderRecipientGrid() {
 function updateSharePreview() {
   const firstId = Array.from(state.selectedRecipients)[0];
   const contact = state.allConversations.find((c) => c.id === firstId) || state.allConversations[0] || {
-    name: 'Priya Nair',
-    company: 'Kaveri Studio',
-    owner: state.settings.defaultAgent || 'Aarav',
+    name: 'Parent',
+    company: '',
+    owner: state.settings.defaultAgent || state.user?.displayName || 'Teacher',
   };
   $('#cmpPreviewText').textContent = renderTemplateText($('#cmpBody').value, contact);
 }
@@ -1756,7 +1784,7 @@ function renderDevConsole() {
   const q = devSearchTerm.trim().toLowerCase();
   const filtered = users.filter((u) => {
     if (devRoleFilter !== 'all' && u.role !== devRoleFilter) return false;
-    if (q && !(`${u.displayName} ${u.username} ${u.notes || ''}`.toLowerCase().includes(q))) return false;
+    if (q && !(`${u.displayName} ${u.username} ${u.address || ''} ${u.notes || ''}`.toLowerCase().includes(q))) return false;
     return true;
   });
 
@@ -1781,14 +1809,16 @@ function renderDevConsole() {
             ${roleBadgeHtml(u.role)}
             ${u.active ? '' : '<span class="role-badge suspended">SUSPENDED</span>'}
             <span class="perm-pill off" style="opacity:1">@${esc(u.username)}</span>
-            <span style="font-size:11.5px;color:var(--muted)">Team: <strong>${esc(teamNameById(u.teamId))}</strong></span>
+            <span style="font-size:12.5px;color:var(--muted)">Team: <strong>${esc(teamNameById(u.teamId))}</strong></span>
+            ${u.hasSignature ? '<span class="class-fee-badge">Signature</span>' : ''}
           </div>
           <label class="toggle-wrap" title="Activate / Suspend account">
             <input type="checkbox" data-dev-active="${esc(u.id)}"${u.active ? ' checked' : ''}${isSelf ? ' disabled' : ''} />
             <span class="toggle-slider"></span>
           </label>
         </div>
-        ${u.notes ? `<div style="font-size:12px;color:var(--muted)">${esc(u.notes)}</div>` : ''}
+        ${u.address ? `<div style="font-size:13px;color:var(--ink-2)">Address: ${esc(u.address)}</div>` : ''}
+        ${u.notes ? `<div style="font-size:12.5px;color:var(--muted)">${esc(u.notes)}</div>` : ''}
         <div class="perm-pills">${permsHtml}</div>
         <div class="ar-foot">
           <span>Last login: ${u.lastLoginAt ? relTime(u.lastLoginAt) : 'never'}</span>
@@ -2092,6 +2122,7 @@ function openAccountModal(user = null) {
   form.username.disabled = false;
   form.role.value = user?.role || 'user';
   form.displayName.value = user?.displayName || '';
+  if (form.address) form.address.value = user?.address || '';
   form.notes.value = user?.notes || '';
   form.password.value = '';
   form.password.required = !user;
@@ -2112,6 +2143,66 @@ function openAccountModal(user = null) {
   $('#accountModal').classList.remove('hidden');
 }
 
+function readSignatureAsPngDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const allowed = ['image/png', 'image/jpeg', 'image/webp'];
+    if (!allowed.includes(file.type)) {
+      return reject(new Error('Please upload a PNG, JPG, or WebP image.'));
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      return reject(new Error('Signature image is too large (max 4 MB source).'));
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read signature image.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image file.'));
+      img.onload = () => {
+        const maxW = 560;
+        const maxH = 200;
+        const scale = Math.min(1, maxW / img.width, maxH / img.height);
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const out = canvas.toDataURL('image/png');
+        const approxBytes = Math.ceil(((out.split(',')[1] || '').length * 3) / 4);
+        if (approxBytes > 500 * 1024) {
+          return reject(new Error('Signature must be under 500 KB after resizing. Try a simpler image.'));
+        }
+        resolve(out);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+$('#myAccSigFile')?.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const dataUrl = await readSignatureAsPngDataUrl(file);
+    pendingSignatureDataUrl = dataUrl;
+    syncMyAccSigPreview(dataUrl);
+    toast('Signature ready — click Save Changes to apply');
+  } catch (err) {
+    e.target.value = '';
+    toast(err.message, true);
+  }
+});
+
+$('#myAccClearSigBtn')?.addEventListener('click', () => {
+  pendingSignatureDataUrl = '';
+  const fileEl = $('#myAccSigFile');
+  if (fileEl) fileEl.value = '';
+  syncMyAccSigPreview('');
+  toast('Signature marked for removal — click Save Changes');
+});
+
 $('#openMyAccountBtn')?.addEventListener('click', openMyAccountModal);
 $('#myAccOpenDevBtn')?.addEventListener('click', () => {
   $('#myAccountModal').classList.add('hidden');
@@ -2125,7 +2216,11 @@ $('#myAccountForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const payload = {
     displayName: $('#myAccDisplayName').value.trim(),
+    address: $('#myAccAddress').value.trim(),
   };
+  if (pendingSignatureDataUrl !== undefined) {
+    payload.signatureDataUrl = pendingSignatureDataUrl;
+  }
   const newPassword = $('#myAccNewPw').value;
   if (newPassword) {
     payload.currentPassword = $('#myAccCurrentPw').value;
@@ -2137,8 +2232,9 @@ $('#myAccountForm')?.addEventListener('submit', async (e) => {
       state.user = res.user;
       renderUserUi();
     }
+    pendingSignatureDataUrl = undefined;
     $('#myAccountModal').classList.add('hidden');
-    toast(newPassword ? 'Profile & password updated' : 'Profile updated');
+    toast(newPassword ? 'Profile, signature & password updated' : 'Profile saved');
   } catch (err) {
     toast(err.message, true);
   }
@@ -2219,6 +2315,7 @@ $('#accountForm')?.addEventListener('submit', async (e) => {
   const payload = {
     username: form.username.value.trim(),
     displayName: form.displayName.value.trim(),
+    address: form.address ? form.address.value.trim() : '',
     role: form.role.value,
     teamId: form.teamId.value,
     notes: form.notes.value.trim(),
@@ -2277,7 +2374,7 @@ async function refreshTuition() {
 
 function renderTuition() {
   if (!tuitionData) return;
-  const { institute, batches, students, receipts, exams, summary } = tuitionData;
+  const { institute, classFees = [], batches = [], students = [], receipts = [], exams = [], summary } = tuitionData;
 
   $('#tuitionKpiGrid').innerHTML = `
     <div class="kpi-card">
@@ -2291,25 +2388,25 @@ function renderTuition() {
       <div class="kpi-meta">${summary.dueCount} students pending</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">Monthly Fee Total</div>
-      <div class="kpi-value">${formatINR(summary.monthlyExpected)}</div>
-      <div class="kpi-meta">${summary.totalReceipts} receipts generated</div>
+      <div class="kpi-label">Class Fee Plans</div>
+      <div class="kpi-value">${classFees.length}</div>
+      <div class="kpi-meta">Monthly total ${formatINR(summary.monthlyExpected)}</div>
     </div>
     <div class="kpi-card">
       <div class="kpi-label">Upcoming Exams</div>
-      <div class="kpi-value">${summary.totalExams}</div>
-      <div class="kpi-meta">Ready for batch alerts</div>
+      <div class="kpi-value">${summary.upcomingExams ?? summary.totalExams ?? exams.length}</div>
+      <div class="kpi-meta">${summary.totalReceipts} receipts generated</div>
     </div>
   `;
 
-  // Populate batch selects
-  const batchOpts = batches.map((b) => `<option value="${esc(b.id)}">${esc(b.name)} (${formatINR(b.monthlyFee)})</option>`).join('');
+  // Populate batch & class fee selects
   $('#tuitionBatchFilter').innerHTML = `<option value="all">All Batches</option>${batches.map((b) => `<option value="${esc(b.id)}"${b.id === tuitionBatchFilter ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}`;
-  $('#admitBatchSelect').innerHTML = batchOpts;
+  $('#admitBatchSelect').innerHTML = `<option value="">No batch assigned</option>${batches.map((b) => `<option value="${esc(b.id)}">${esc(b.name)}${b.monthlyFee ? ` (${formatINR(b.monthlyFee)})` : ''}</option>`).join('')}`;
+  $('#admitClassFeeSelect').innerHTML = `<option value="">Custom / Manual entry</option>${classFees.map((c) => `<option value="${esc(c.id)}">${esc(c.className)} — ${esc(c.subject)} (${formatINR(c.monthlyFee)}/mo)</option>`).join('')}`;
   $('#examBatchSelect').innerHTML = `<option value="all">All Batches</option>${batches.map((b) => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}`;
 
   // Sub-tab visibility
-  ['students', 'fees', 'exams', 'batches', 'receipts'].forEach((t) => {
+  ['students', 'fees', 'classfees', 'exams', 'batches', 'receipts'].forEach((t) => {
     const el = $(`#ttab-${t}`);
     if (el) el.classList.toggle('hidden', t !== tuitionTab);
   });
@@ -2321,13 +2418,13 @@ function renderTuition() {
     const due = Number(s.feesDue || 0);
     return `
       <tr>
-        <td><strong>${esc(s.studentName)}</strong><div style="font-size:11px;color:var(--muted);font-family:var(--font-mono)">${esc(s.rollNo)}</div></td>
-        <td>${esc(s.parentName || 'Parent')}<div style="font-size:11px;color:var(--muted);font-family:var(--font-mono)">${esc(s.parentPhone)}</div></td>
-        <td><span class="mini-tag">${esc(s.batchName)}</span></td>
+        <td><strong>${esc(s.studentName)}</strong><div style="font-size:12px;color:var(--muted);font-family:var(--font-mono)">${esc(s.rollNo)}</div></td>
+        <td>${esc(s.parentName || 'Parent')}<div style="font-size:12px;color:var(--muted);font-family:var(--font-mono)">${esc(s.parentPhone)}</div></td>
+        <td><span class="mini-tag">${esc(s.batchName)}</span>${s.subject ? `<div style="font-size:12px;color:var(--muted);margin-top:3px">${esc(s.subject)}</div>` : ''}</td>
         <td class="num">${formatINR(s.monthlyFee)}</td>
         <td class="num" style="color:${due > 0 ? 'var(--danger)' : '#15803d'};font-weight:700">${due > 0 ? formatINR(due) : 'PAID'}</td>
         <td>
-          <div style="display:flex;gap:5px;flex-wrap:wrap">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
             ${due > 0 ? `<button class="btn btn-primary btn-sm" data-pay-stu="${esc(s.id)}">Pay</button>` : ''}
             ${due > 0 ? `<button class="btn btn-ghost btn-sm" data-fee-alert="${esc(s.id)}">Fee WA</button>` : ''}
             <button class="btn btn-ghost btn-sm" data-group-alert="${esc(s.id)}">Group Link</button>
@@ -2336,7 +2433,7 @@ function renderTuition() {
         </td>
       </tr>
     `;
-  }).join('') : '<tr><td colspan="6" style="color:var(--muted)">No students in this batch yet. Click + Admit Student.</td></tr>';
+  }).join('') : '<tr><td colspan="6" style="color:var(--muted);padding:18px 14px">No students yet. Click <strong>+ Admit Student</strong> to add your first student.</td></tr>';
 
   // Fees Due List
   const dueStudents = filteredStudents.filter((s) => Number(s.feesDue || 0) > 0);
@@ -2358,7 +2455,30 @@ function renderTuition() {
         <span>Monthly: ${formatINR(s.monthlyFee)}</span>
       </div>
     </div>
-  `).join('') : '<div class="empty-state" style="padding:20px"><h3>All fees cleared!</h3><p>No pending dues in this batch.</p></div>';
+  `).join('') : '<div class="empty-state" style="padding:24px"><h3>No pending fees</h3><p>All students are clear or no students have been added yet.</p></div>';
+
+  // Class-Wise Tuition Fee & Subject List
+  $('#tuitionClassFeesList').innerHTML = classFees.length ? classFees.map((c) => `
+    <div class="ar-card">
+      <div class="ar-head">
+        <div class="ar-title-row">
+          <span class="ar-name">${esc(c.className)}</span>
+          <span class="class-fee-badge">${esc(c.subject)}</span>
+          <span class="ar-match-pill">${formatINR(c.monthlyFee)}/mo</span>
+          ${Number(c.admissionFee || 0) > 0 ? `<span class="mini-tag">Admission: ${formatINR(c.admissionFee)}</span>` : ''}
+        </div>
+        <div class="tpl-actions">
+          <button class="btn btn-ghost btn-sm" data-edit-cfee="${esc(c.id)}">Edit</button>
+          <button class="btn btn-ghost btn-sm" style="color:var(--danger)" data-del-cfee="${esc(c.id)}">Delete</button>
+        </div>
+      </div>
+      ${c.notes ? `<div style="font-size:13px;color:var(--ink-2)">${esc(c.notes)}</div>` : ''}
+      <div class="ar-foot">
+        <span>Added by ${esc(c.ownerName || 'Teacher')}</span>
+        <span>${relTime(c.createdAt)}</span>
+      </div>
+    </div>
+  `).join('') : '<div class="empty-state" style="padding:24px"><h3>No class fee plans yet</h3><p>Click <strong>+ Add Class Fee</strong> to set your fees and subjects for each class.</p></div>';
 
   // Exams List
   $('#tuitionExamsList').innerHTML = exams.length ? exams.map((e) => {
@@ -2380,10 +2500,10 @@ function renderTuition() {
         <div class="ar-foot"><span>${e.alertSentCount || 0} alerts generated/sent</span></div>
       </div>
     `;
-  }).join('') : '<span class="panel-sub">No upcoming exams yet. Click + Add Exam.</span>';
+  }).join('') : '<div class="empty-state" style="padding:24px"><h3>No exams scheduled</h3><p>Click <strong>+ Add Exam</strong> to create a test and send alerts to your students.</p></div>';
 
   // Batches & Specific Group Links
-  $('#tuitionBatchesList').innerHTML = batches.map((b) => {
+  $('#tuitionBatchesList').innerHTML = batches.length ? batches.map((b) => {
     const count = students.filter((s) => s.batchId === b.id).length;
     return `
       <div class="ar-card">
@@ -2393,17 +2513,17 @@ function renderTuition() {
             <span class="ar-match-pill">${count} students · ${formatINR(b.monthlyFee)}/mo</span>
           </div>
           <div class="tpl-actions" style="flex-wrap:wrap">
-            <button class="btn btn-primary btn-sm" data-send-batch-link="${esc(b.id)}">Send Group Link to Batch</button>
+            <button class="btn btn-primary btn-sm" data-send-batch-link="${esc(b.id)}">Send Group Link</button>
             <a class="btn btn-ghost btn-sm" href="${esc(pdfHref(`/api/tuition/students/pdf?batchId=${encodeURIComponent(b.id)}`))}" target="_blank">PDF Roster</a>
             <button class="btn btn-ghost btn-sm" data-edit-batch="${esc(b.id)}">Edit</button>
             <button class="btn btn-ghost btn-sm" style="color:var(--danger)" data-del-batch="${esc(b.id)}">&times;</button>
           </div>
         </div>
-        <div style="font-size:12px;color:var(--muted)">${esc(b.subject)} · ${esc(b.schedule)}</div>
+        <div style="font-size:13px;color:var(--muted)">${esc(b.subject || 'General')}${b.schedule ? ` · ${esc(b.schedule)}` : ''}</div>
         <div class="ar-reply" style="background:var(--surface)">${b.groupLink ? `<a href="${esc(b.groupLink)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-family:var(--font-mono)">${esc(b.groupLink)}</a>` : 'No group link added yet — click Edit.'}</div>
       </div>
     `;
-  }).join('');
+  }).join('') : '<div class="empty-state" style="padding:24px"><h3>No tuition batches yet</h3><p>Click <strong>+ Add Batch</strong> to create a batch and save its WhatsApp group invite link.</p></div>';
 
   // Receipts List
   $('#tuitionReceiptsList').innerHTML = receipts.length ? receipts.map((r) => `
@@ -2418,6 +2538,7 @@ function renderTuition() {
           <a class="btn btn-primary btn-sm" href="${esc(pdfHref(`/api/tuition/receipts/${encodeURIComponent(r.id)}/pdf`))}" target="_blank">Open PDF</a>
         </div>
       </div>
+      ${(r.issuedByName || r.issuedByAddress) ? `<div class="receipt-issuer-line"><span>Issued by: <strong>${esc(r.issuedByName || 'Account')}</strong></span>${r.issuedByAddress ? `<span>· ${esc(r.issuedByAddress)}</span>` : ''}${r.issuedBySignature ? '<span class="class-fee-badge">Signed</span>' : ''}</div>` : ''}
       <div class="ar-foot">
         <span>${esc(r.batchName)} · Paid ${formatINR(r.amountPaid)} (${esc(r.paymentMode)}) · Due ${formatINR(r.balanceDue)}</span>
         <span>${relTime(r.createdAt)}</span>
@@ -2456,6 +2577,14 @@ function renderTuition() {
     toast('Student removed');
   }));
 
+  $$('[data-edit-cfee]').forEach((btn) => btn.addEventListener('click', () => openClassFeeModal(classFees.find((c) => c.id === btn.dataset.editCfee))));
+  $$('[data-del-cfee]').forEach((btn) => btn.addEventListener('click', async () => {
+    if (!confirm('Delete this class fee plan?')) return;
+    await api(`/api/tuition/class-fees/${encodeURIComponent(btn.dataset.delCfee)}`, { method: 'DELETE' });
+    await refreshTuition();
+    toast('Class fee removed');
+  }));
+
   $$('[data-send-exam]').forEach((btn) => btn.addEventListener('click', () => sendTuitionAlert({ type: 'exam', examId: btn.dataset.sendExam, batchId: btn.dataset.examBatch })));
   $$('[data-del-exam]').forEach((btn) => btn.addEventListener('click', async () => {
     await api(`/api/tuition/exams/${encodeURIComponent(btn.dataset.delExam)}`, { method: 'DELETE' });
@@ -2477,7 +2606,7 @@ function showReceiptSuccessModal(title, data) {
   $('#rcpSuccessTitle').textContent = title;
   $('#rcpSuccessBody').innerHTML = `
     <div class="preview-box">
-      <div class="preview-label">Receipt ${esc(data.receipt.receiptNo)}</div>
+      <div class="preview-label">Receipt ${esc(data.receipt.receiptNo)}${data.receipt.issuedByName ? ` · Issued by ${esc(data.receipt.issuedByName)}` : ''}</div>
       <div class="preview-text">${esc(data.receiptMessage)}</div>
     </div>
     <div class="form-actions split">
@@ -2509,10 +2638,10 @@ async function sendTuitionAlert(payload) {
       <div class="ar-list">
         ${res.results.map((r) => `
           <div class="result-row">
-            <div><strong>${esc(r.studentName)}</strong> <span class="mini-tag">${esc(r.batchName)}</span> <span style="font-size:11.5px;color:var(--muted);font-family:var(--font-mono)">${esc(r.parentPhone)}</span></div>
+            <div><strong>${esc(r.studentName)}</strong> <span class="mini-tag">${esc(r.batchName)}</span> <span style="font-size:12px;color:var(--muted);font-family:var(--font-mono)">${esc(r.parentPhone)}</span></div>
             ${r.ok && r.waLink
               ? `<a class="btn btn-primary btn-sm" href="${esc(r.waLink)}" target="_blank" rel="noopener noreferrer">${method === 'whatsapp_web' ? 'Sent ✓ · View' : 'Open WhatsApp →'}</a>`
-              : `<span style="color:var(--danger);font-size:12px;font-weight:600">${esc(r.error || 'Failed')}</span>`}
+              : `<span style="color:var(--danger);font-size:12.5px;font-weight:600">${esc(r.error || 'Failed')}</span>`}
           </div>
         `).join('')}
       </div>
@@ -2530,12 +2659,25 @@ function openBatchModal(batch = null) {
   f.reset();
   f.id.value = batch?.id || '';
   f.name.value = batch?.name || '';
-  f.monthlyFee.value = batch?.monthlyFee ?? 2000;
+  f.monthlyFee.value = batch?.monthlyFee ?? 0;
   f.subject.value = batch?.subject || '';
   f.schedule.value = batch?.schedule || '';
   f.groupLink.value = batch?.groupLink || '';
   $('#batchModalTitle').textContent = batch ? `Edit ${batch.name}` : 'Add Batch & Group Link';
   $('#batchModal').classList.remove('hidden');
+}
+
+function openClassFeeModal(item = null) {
+  const f = $('#classFeeForm');
+  f.reset();
+  f.id.value = item?.id || '';
+  f.className.value = item?.className || '';
+  f.subject.value = item?.subject || '';
+  f.monthlyFee.value = item?.monthlyFee ?? '';
+  f.admissionFee.value = item?.admissionFee ?? 0;
+  f.notes.value = item?.notes || '';
+  $('#classFeeModalTitle').textContent = item ? `Edit ${item.className} · ${item.subject}` : 'Add Class Fee & Subject';
+  $('#classFeeModal').classList.remove('hidden');
 }
 
 $('#tuitionSubTabs').querySelectorAll('button').forEach((btn) => {
@@ -2555,26 +2697,55 @@ $('#downloadRosterPdfBtn').addEventListener('click', () => {
   window.open(pdfHref(`/api/tuition/students/pdf?batchId=${encodeURIComponent(tuitionBatchFilter)}`), '_blank');
 });
 
+let admitPaidEdited = false;
+
 $('#openAdmitModalBtn').addEventListener('click', () => {
   const f = $('#admitForm');
   f.reset();
+  admitPaidEdited = false;
+  const firstFee = tuitionData?.classFees?.[0];
   const firstBatch = tuitionData?.batches?.[0];
-  if (firstBatch) {
-    $('#admitMonthlyFee').value = firstBatch.monthlyFee;
-    $('#admitPaidNow').value = 500 + Number(firstBatch.monthlyFee || 0);
+  if (firstFee) {
+    $('#admitClassFeeSelect').value = firstFee.id;
+    $('#admitClassName').value = firstFee.className || '';
+    $('#admitSubject').value = firstFee.subject || '';
+    $('#admitAdmFee').value = Number(firstFee.admissionFee || 0);
+    $('#admitMonthlyFee').value = Number(firstFee.monthlyFee || 0);
+    $('#admitPaidNow').value = Number(firstFee.admissionFee || 0) + Number(firstFee.monthlyFee || 0);
+  } else if (firstBatch) {
+    $('#admitBatchSelect').value = firstBatch.id;
+    $('#admitClassName').value = firstBatch.name || '';
+    $('#admitSubject').value = firstBatch.subject || '';
+    $('#admitMonthlyFee').value = Number(firstBatch.monthlyFee || 0);
+    $('#admitPaidNow').value = Number(firstBatch.monthlyFee || 0);
   }
   $('#admitModal').classList.remove('hidden');
 });
 
-$('#admitBatchSelect').addEventListener('change', (e) => {
-  const b = tuitionData?.batches?.find((x) => x.id === e.target.value);
-  if (b) {
-    $('#admitMonthlyFee').value = b.monthlyFee;
-    $('#admitPaidNow').value = Number($('#admitAdmFee').value || 0) + Number(b.monthlyFee || 0);
+$('#admitClassFeeSelect').addEventListener('change', (e) => {
+  const cf = tuitionData?.classFees?.find((x) => x.id === e.target.value);
+  if (cf) {
+    $('#admitClassName').value = cf.className || '';
+    $('#admitSubject').value = cf.subject || '';
+    $('#admitAdmFee').value = Number(cf.admissionFee || 0);
+    $('#admitMonthlyFee').value = Number(cf.monthlyFee || 0);
+    admitPaidEdited = false;
+    $('#admitPaidNow').value = Number(cf.admissionFee || 0) + Number(cf.monthlyFee || 0);
   }
 });
 
-let admitPaidEdited = false;
+$('#admitBatchSelect').addEventListener('change', (e) => {
+  const b = tuitionData?.batches?.find((x) => x.id === e.target.value);
+  if (b && !$('#admitClassFeeSelect').value) {
+    if (!$('#admitClassName').value.trim()) $('#admitClassName').value = b.name || '';
+    if (!$('#admitSubject').value.trim()) $('#admitSubject').value = b.subject || '';
+    $('#admitMonthlyFee').value = Number(b.monthlyFee || 0);
+    if (!admitPaidEdited) {
+      $('#admitPaidNow').value = Number($('#admitAdmFee').value || 0) + Number(b.monthlyFee || 0);
+    }
+  }
+});
+
 $('#admitPaidNow').addEventListener('input', () => { admitPaidEdited = true; });
 ['#admitAdmFee', '#admitMonthlyFee'].forEach((sel) => {
   $(sel).addEventListener('input', () => {
@@ -2583,12 +2754,17 @@ $('#admitPaidNow').addEventListener('input', () => { admitPaidEdited = true; });
     }
   });
 });
-$('#openAdmitModalBtn').addEventListener('click', () => { admitPaidEdited = false; });
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     $$('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
   }
+});
+
+$$('.modal-backdrop').forEach((backdrop) => {
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) backdrop.classList.add('hidden');
+  });
 });
 
 $('#admitForm').addEventListener('submit', async (e) => {
@@ -2602,7 +2778,10 @@ $('#admitForm').addEventListener('submit', async (e) => {
         parentName: fd.get('parentName'),
         parentPhone: fd.get('parentPhone'),
         studentPhone: fd.get('studentPhone'),
-        batchId: fd.get('batchId'),
+        classFeeId: fd.get('classFeeId') || '',
+        batchId: fd.get('batchId') || '',
+        className: fd.get('className') || '',
+        subject: fd.get('subject') || '',
         paymentMode: fd.get('paymentMode'),
         admissionFee: Number(fd.get('admissionFee') || 0),
         monthlyFee: Number(fd.get('monthlyFee') || 0),
@@ -2634,6 +2813,30 @@ $('#payFeeForm').addEventListener('submit', async (e) => {
     $('#payFeeModal').classList.add('hidden');
     await refreshTuition();
     showReceiptSuccessModal(`Fee Receipt — ${res.student.studentName}`, res);
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+$('#openClassFeeModalBtn')?.addEventListener('click', () => openClassFeeModal());
+$('#classFeeForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    await api('/api/tuition/class-fees', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: fd.get('id') || undefined,
+        className: fd.get('className'),
+        subject: fd.get('subject'),
+        monthlyFee: Number(fd.get('monthlyFee') || 0),
+        admissionFee: Number(fd.get('admissionFee') || 0),
+        notes: fd.get('notes'),
+      }),
+    });
+    $('#classFeeModal').classList.add('hidden');
+    await refreshTuition();
+    toast('Class fee plan saved');
   } catch (err) {
     toast(err.message, true);
   }

@@ -9,6 +9,7 @@ import {
   normalizeRole,
   hashPassword,
   publicUser,
+  validateSignatureDataUrl,
 } from './auth.js';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -46,375 +47,19 @@ function daysAgo(days, hour = 10, minute = 0) {
 }
 
 function createDemoDataset() {
-  const contacts = [
-    {
-      id: '919820112233@s.whatsapp.net',
-      name: 'Priya Nair',
-      phone: '+91 98201 12233',
-      company: 'Kaveri Studio',
-      email: 'priya@kaveristudio.in',
-      stage: 'proposal',
-      dealValue: 48000,
-      owner: 'Aarav',
-      tags: ['VIP', 'Hot Lead', 'Quote Sent'],
-      starred: true,
-      unreadCount: 2,
-      msgs: [
-        { dir: 'in', d: 6, h: 10, m: 12, text: 'Hi! Saw your festive catalog link on WhatsApp. Could you share pricing for 120 custom gift hampers?' },
-        { dir: 'out', d: 6, h: 10, m: 16, text: 'Hi Priya! Thanks for reaching out. For 120 custom hampers our corporate tier is ₹400/unit with logo sleeves. Sharing the lookbook PDF link shortly.' },
-        { dir: 'in', d: 4, h: 15, m: 24, text: 'Looks great. Can we swap the dark chocolate box for roasted almonds?' },
-        { dir: 'out', d: 4, h: 15, m: 31, text: 'Yes, completely possible at no extra cost above 100 units. Sent the revised quote for ₹48,000.' },
-        { dir: 'in', d: 0, h: 9, m: 42, text: 'Finance approved the budget! Can we lock dispatch for Friday?' },
-        { dir: 'in', d: 0, h: 9, m: 44, text: 'Also please share the GST invoice link so I can release the advance.' },
-      ],
-      notes: [
-        { id: makeId('note'), text: 'High priority — annual corporate gifting client, potential Q1 reorder.', author: 'Aarav', createdAt: daysAgo(4, 15, 35) },
-      ],
-    },
-    {
-      id: '919811223344@s.whatsapp.net',
-      name: 'Rohan Mehta',
-      phone: '+91 98112 23344',
-      company: 'Mehta Retail Hub',
-      email: 'rohan@mehtaretail.in',
-      stage: 'won',
-      dealValue: 125000,
-      owner: 'Neha',
-      tags: ['Wholesale', 'VIP', 'Repeat'],
-      starred: true,
-      unreadCount: 0,
-      msgs: [
-        { dir: 'in', d: 13, h: 11, m: 5, text: 'Hey Neha, stock is running low on the SKU-204 matte bottles. Need 500 pcs.' },
-        { dir: 'out', d: 13, h: 11, m: 9, text: 'Morning Rohan! We have 620 pcs ready in the Pune warehouse. Same ₹250 wholesale rate.' },
-        { dir: 'in', d: 12, h: 14, m: 18, text: 'Perfect, please book 500 and share transport tracking.' },
-        { dir: 'out', d: 12, h: 14, m: 29, text: 'Order confirmed (#WH-8841). Dispatch scheduled tomorrow morning with Delhivery Cargo.' },
-        { dir: 'in', d: 8, h: 16, m: 50, text: 'Received in great condition! Will reorder the travel mugs next week.' },
-        { dir: 'out', d: 8, h: 16, m: 58, text: 'Awesome to hear, Rohan! I will ping you the updated travel mug catalog before Monday.' },
-      ],
-      notes: [
-        { id: makeId('note'), text: 'Paid via NEFT same day. Ask for referral testimonial.', author: 'Neha', createdAt: daysAgo(8, 17, 10) },
-      ],
-    },
-    {
-      id: '919900445566@s.whatsapp.net',
-      name: 'Ananya Iyer',
-      phone: '+91 99004 45566',
-      company: 'Solace Interiors',
-      email: 'ananya@solaceinteriors.co',
-      stage: 'qualified',
-      dealValue: 32000,
-      owner: 'Aarav',
-      tags: ['Catalog', 'Follow-up'],
-      starred: false,
-      unreadCount: 1,
-      msgs: [
-        { dir: 'in', d: 9, h: 12, m: 40, text: 'Hello, do you offer trade discounts for interior designers?' },
-        { dir: 'out', d: 9, h: 12, m: 48, text: 'Hi Ananya! Yes, registered studios get 18% off on curated orders. Would you like our trade brochure?' },
-        { dir: 'in', d: 7, h: 17, m: 15, text: 'Yes please send it over on WhatsApp.' },
-        { dir: 'out', d: 7, h: 17, m: 19, text: 'Here is our 2026 Trade Catalog: https://shop.example/trade-2026 — let me know which finishes catch your eye!' },
-        { dir: 'in', d: 1, h: 11, m: 28, text: 'Really like the terracotta & brushed brass set. Do you have samples in Bengaluru?' },
-      ],
-      notes: [
-        { id: makeId('note'), text: 'Offer sample kit pickup from Indiranagar partner store.', author: 'Aarav', createdAt: daysAgo(1, 11, 40) },
-      ],
-    },
-    {
-      id: '919765432109@s.whatsapp.net',
-      name: 'Vikram Sharma',
-      phone: '+91 97654 32109',
-      company: 'NorthStar Events',
-      email: 'vikram@northstarevents.in',
-      stage: 'followup',
-      dealValue: 74000,
-      owner: 'Kabir',
-      tags: ['Quote Sent', 'Hot Lead', 'Follow-up'],
-      starred: true,
-      unreadCount: 0,
-      msgs: [
-        { dir: 'in', d: 11, h: 16, m: 8, text: 'Need 250 welcome kits for a summit on 18 Jan. Budget around ₹300 each.' },
-        { dir: 'out', d: 11, h: 16, m: 22, text: 'Hi Vikram, we can definitely hit ₹296/unit with notebook, pen, tote, and custom badge. Sharing quote now.' },
-        { dir: 'in', d: 5, h: 13, m: 10, text: 'Checking with our sponsor team and will confirm by mid-week.' },
-        { dir: 'out', d: 2, h: 10, m: 5, text: 'Quick check-in Vikram — let us know if you need mockup images for the sponsor deck!' },
-      ],
-      notes: [
-        { id: makeId('note'), text: 'Follow up Thursday morning before 11 AM. Sponsor sign-off pending.', author: 'Kabir', createdAt: daysAgo(2, 10, 12) },
-      ],
-    },
-    {
-      id: '919845678901@s.whatsapp.net',
-      name: 'Sneha Patel',
-      phone: '+91 98456 78901',
-      company: 'Bloom Wellness',
-      email: 'sneha@bloomwellness.in',
-      stage: 'won',
-      dealValue: 28500,
-      owner: 'Neha',
-      tags: ['Repeat', 'Catalog'],
-      starred: false,
-      unreadCount: 0,
-      msgs: [
-        { dir: 'in', d: 14, h: 9, m: 50, text: 'Hi! Received your WhatsApp broadcast about the aromatherapy diffuser bundle.' },
-        { dir: 'out', d: 14, h: 9, m: 54, text: 'Hi Sneha! Glad you saw it. Bundle is ₹28,500 for 30 studio units including refills.' },
-        { dir: 'in', d: 10, h: 18, m: 2, text: 'Let us go ahead with 30 units. Same GST details as last month.' },
-        { dir: 'out', d: 10, h: 18, m: 11, text: 'Booked! Invoice shared on your email and payment link sent here.' },
-        { dir: 'in', d: 9, h: 10, m: 25, text: 'Paid! Thanks for the super fast turnaround.' },
-      ],
-      notes: [],
-    },
-    {
-      id: '919898123456@s.whatsapp.net',
-      name: 'Arjun Kapoor',
-      phone: '+91 98981 23456',
-      company: 'PeakFit Gyms',
-      email: 'arjun@peakfit.in',
-      stage: 'new',
-      dealValue: 55000,
-      owner: 'Kabir',
-      tags: ['Hot Lead'],
-      starred: false,
-      unreadCount: 1,
-      msgs: [
-        { dir: 'in', d: 0, h: 12, m: 15, text: 'Hey, I got your number from Rohan Mehta. Looking for branded shaker bottles for 4 gym branches.' },
-      ],
-      notes: [
-        { id: makeId('note'), text: 'Inbound referral from Rohan Mehta — prioritize response!', author: 'Kabir', createdAt: daysAgo(0, 12, 18) },
-      ],
-    },
-    {
-      id: '919700987654@s.whatsapp.net',
-      name: 'Meera Reddy',
-      phone: '+91 97009 87654',
-      company: 'Deccan Hospitality',
-      email: 'meera@deccanhospitality.com',
-      stage: 'proposal',
-      dealValue: 92000,
-      owner: 'Aarav',
-      tags: ['Wholesale', 'Quote Sent'],
-      starred: false,
-      unreadCount: 0,
-      msgs: [
-        { dir: 'in', d: 5, h: 14, m: 30, text: 'We are renovating 38 boutique rooms and need amenity trays and ceramic dispensers.' },
-        { dir: 'out', d: 5, h: 14, m: 42, text: 'Exciting project, Meera! Here is a tailored 38-room package quote totaling ₹92,000.' },
-        { dir: 'in', d: 3, h: 11, m: 4, text: 'Can we get 45-day credit terms after a 30% deposit?' },
-        { dir: 'out', d: 3, h: 11, m: 38, text: 'We can do 30-day net terms on corporate POs with 40% advance. Let me check if 45 days works with finance.' },
-      ],
-      notes: [
-        { id: makeId('note'), text: 'Awaiting CFO approval for 45-day credit exception.', author: 'Aarav', createdAt: daysAgo(3, 11, 45) },
-      ],
-    },
-    {
-      id: '919654321987@s.whatsapp.net',
-      name: 'Divya Joshi',
-      phone: '+91 96543 21987',
-      company: 'Crafted by Divya',
-      email: 'divya@craftedbydivya.in',
-      stage: 'qualified',
-      dealValue: 18000,
-      owner: 'Neha',
-      tags: ['Support', 'Catalog'],
-      starred: false,
-      unreadCount: 0,
-      msgs: [
-        { dir: 'in', d: 7, h: 19, m: 12, text: 'Hi, my courier tracking shows delayed at Jaipur hub. Order #CR-4410.' },
-        { dir: 'out', d: 7, h: 19, m: 45, text: 'Hi Divya, sorry for the delay! I raised a priority ticket with the courier and will update you by 10 AM.' },
-        { dir: 'out', d: 6, h: 9, m: 35, text: 'Good news — shipment cleared Jaipur hub and is out for delivery today!' },
-        { dir: 'in', d: 6, h: 14, m: 22, text: 'Got it just now! Everything looks wonderful, thank you.' },
-      ],
-      notes: [],
-    },
-    {
-      id: '919822334455@s.whatsapp.net',
-      name: 'Karan Malhotra',
-      phone: '+91 98223 34455',
-      company: 'Apex Tech Solutions',
-      email: 'karan@apextech.io',
-      stage: 'lost',
-      dealValue: 40000,
-      owner: 'Kabir',
-      tags: ['Follow-up'],
-      starred: false,
-      unreadCount: 0,
-      msgs: [
-        { dir: 'in', d: 15, h: 15, m: 10, text: 'Do you do express 48-hour shipping for 200 hoodies?' },
-        { dir: 'out', d: 15, h: 15, m: 55, text: 'Unfortunately our custom embroidery takes 4 days minimum, so we cannot hit 48 hours safely.' },
-        { dir: 'in', d: 14, h: 11, m: 5, text: 'Understood, we went with a local vendor for this urgent run. Will keep you in mind for Q2!' },
-        { dir: 'out', d: 14, h: 11, m: 14, text: 'No worries at all Karan! Reach out anytime ahead of Q2.' },
-      ],
-      notes: [
-        { id: makeId('note'), text: 'Re-engage in March for Q2 employee onboarding batch.', author: 'Kabir', createdAt: daysAgo(14, 11, 20) },
-      ],
-    },
-    {
-      id: '919910223344@s.whatsapp.net',
-      name: 'Siddharth Rao',
-      phone: '+91 99102 23344',
-      company: 'Veranda Coffee Co.',
-      email: 'sid@verandacoffee.in',
-      stage: 'followup',
-      dealValue: 36000,
-      owner: 'Neha',
-      tags: ['Wholesale', 'Follow-up', 'Catalog'],
-      starred: false,
-      unreadCount: 1,
-      msgs: [
-        { dir: 'in', d: 4, h: 13, m: 5, text: 'Interested in custom ceramic espresso cups with our café logo.' },
-        { dir: 'out', d: 4, h: 13, m: 18, text: 'Lovely! MOQ is 100 cups at ₹360 each. I shared color options via our share link.' },
-        { dir: 'in', d: 2, h: 17, m: 42, text: 'We prefer matte olive green. Can you check kiln lead time?' },
-      ],
-      notes: [],
-    },
-  ];
-
-  const chats = {};
-  for (const c of contacts) {
-    const messages = c.msgs.map((msg, idx) => ({
-      id: `demo_${c.id.slice(0, 6)}_${idx}`,
-      chatId: c.id,
-      direction: msg.dir,
-      fromMe: msg.dir === 'out',
-      text: msg.text,
-      timestamp: daysAgo(msg.d, msg.h, msg.m),
-      status: msg.dir === 'out' ? (msg.d > 1 ? 'read' : 'delivered') : 'received',
-      source: 'demo',
-    }));
-    const last = messages[messages.length - 1];
-    chats[c.id] = {
-      id: c.id,
-      name: c.name,
-      phone: c.phone,
-      company: c.company,
-      email: c.email,
-      stage: c.stage,
-      dealValue: c.dealValue,
-      owner: c.owner,
-      tags: c.tags,
-      starred: c.starred,
-      unreadCount: c.unreadCount,
-      notes: c.notes,
-      lastMessageText: last?.text || '',
-      lastMessageAt: last?.timestamp || new Date().toISOString(),
-      lastMessageFromMe: last?.fromMe || false,
-      messages,
-      isGroup: false,
-    };
-  }
-
-  return { chats };
+  return { chats: {} };
 }
 
 function defaultTemplates() {
-  return [
-    {
-      id: 'tpl_welcome',
-      name: 'Warm Lead Welcome',
-      category: 'Greeting',
-      body: 'Hi {{name}}, thanks for connecting with us! Here is our quick catalog & pricing link: {{link}}. Let me know what you are looking for and I will help right away.',
-      usageCount: 34,
-      updatedAt: daysAgo(2, 11, 0),
-    },
-    {
-      id: 'tpl_quote_followup',
-      name: 'Proposal Follow-up',
-      category: 'Sales',
-      body: 'Hi {{name}}, checking in on the proposal we shared for {{company}}. Happy to hop on a quick call or adjust quantities — just reply here! ({{agent}})',
-      usageCount: 22,
-      updatedAt: daysAgo(1, 14, 20),
-    },
-    {
-      id: 'tpl_catalog_share',
-      name: 'Festive / New Drop Share',
-      category: 'Broadcast',
-      body: 'Hey {{name}}! Our latest collection is now live with early wholesale rates. Preview the lookbook here: {{link}} — reply "YES" to reserve samples.',
-      usageCount: 19,
-      updatedAt: daysAgo(4, 16, 45),
-    },
-    {
-      id: 'tpl_invoice',
-      name: 'Payment & GST Link',
-      category: 'Operations',
-      body: 'Hi {{name}}, your order for {{company}} is ready to confirm! Complete payment securely here: {{link}}. Share the reference number once done so we can fast-track dispatch.',
-      usageCount: 15,
-      updatedAt: daysAgo(3, 12, 10),
-    },
-  ];
+  return [];
 }
 
 function defaultCampaigns() {
-  return [
-    {
-      id: 'cmp_festive_01',
-      name: 'Festive Catalog Drop',
-      templateId: 'tpl_catalog_share',
-      templateName: 'Festive / New Drop Share',
-      segment: 'Tag: Catalog',
-      mode: 'demo',
-      method: 'whatsapp_web',
-      totalRecipients: 42,
-      sentCount: 40,
-      failedCount: 2,
-      repliesCount: 17,
-      createdAt: daysAgo(11, 11, 30),
-    },
-    {
-      id: 'cmp_quote_nudge',
-      name: 'Open Quote Gentle Nudge',
-      templateId: 'tpl_quote_followup',
-      templateName: 'Proposal Follow-up',
-      segment: 'Stage: Proposal Sent',
-      mode: 'demo',
-      method: 'whatsapp_web',
-      totalRecipients: 18,
-      sentCount: 18,
-      failedCount: 0,
-      repliesCount: 9,
-      createdAt: daysAgo(5, 10, 15),
-    },
-    {
-      id: 'cmp_vip_early',
-      name: 'VIP Wholesale Preview',
-      templateId: 'tpl_welcome',
-      templateName: 'Warm Lead Welcome',
-      segment: 'Tag: VIP',
-      mode: 'demo',
-      method: 'wa_link',
-      totalRecipients: 12,
-      sentCount: 12,
-      failedCount: 0,
-      repliesCount: 8,
-      createdAt: daysAgo(2, 15, 5),
-    },
-  ];
+  return [];
 }
 
 function defaultAutoReplies() {
-  return [
-    {
-      id: 'ar_welcome',
-      name: 'Greeting Reply',
-      matchType: 'contains',
-      keyword: 'hi, hello, hey',
-      reply: 'Hi {{name}}! Thanks for messaging us. Check our quick catalog here: {{link}} — let us know what you need and our team will reply shortly.',
-      enabled: true,
-      skipGroups: true,
-      cooldownMin: 30,
-      hitCount: 12,
-      lastTriggeredAt: daysAgo(1, 11, 20),
-      updatedAt: daysAgo(1, 11, 20),
-    },
-    {
-      id: 'ar_price',
-      name: 'Pricing & Quote',
-      matchType: 'contains',
-      keyword: 'price, pricing, rate, quote, catalog',
-      reply: 'Hi {{name}}! Here is our latest pricing & lookbook: {{link}}. Reply with your quantity and we will send a custom quote!',
-      enabled: true,
-      skipGroups: true,
-      cooldownMin: 15,
-      hitCount: 8,
-      lastTriggeredAt: daysAgo(0, 14, 10),
-      updatedAt: daysAgo(0, 14, 10),
-    },
-  ];
+  return [];
 }
 
 function defaultTeams() {
@@ -422,48 +67,29 @@ function defaultTeams() {
   return [
     {
       id: 'team_main',
-      name: 'Main Campus Team',
-      branch: 'HQ · BrightMinds',
-      description: 'Shared workspace for co-admins and teachers to manage admissions, parent chats, and fee reminders together.',
+      name: 'Main Team',
+      branch: '',
+      description: 'Shared workspace for co-admins and teachers.',
       leadId: 'usr_dev_01',
       collabMode: true,
       sharedInbox: true,
       sharedStudents: true,
       createdAt: now,
-      notes: [
-        {
-          id: 'tnote_1',
-          author: 'Meera (Admin)',
-          authorRole: 'admin',
-          text: 'Shared fee reminders with Class 10 Maths batch. Please verify UPI screenshots before issuing receipts.',
-          pinned: true,
-          resolved: false,
-          createdAt: daysAgo(0, 9, 15),
-        },
-        {
-          id: 'tnote_2',
-          author: 'Developer Admin',
-          authorRole: 'dev',
-          text: 'Admin Team Collaboration Mode is enabled — all admins in this team can assign parent chats and share internal notes.',
-          pinned: false,
-          resolved: false,
-          createdAt: daysAgo(1, 16, 40),
-        },
-      ],
+      notes: [],
     },
   ];
 }
 
 function defaultUsers() {
   const now = new Date().toISOString();
-  const userCreds = hashPassword('user123');
-  const adminCreds = hashPassword('admin123');
   const devCreds = hashPassword('dev123');
   return [
     {
       id: 'usr_dev_01',
       username: 'dev',
-      displayName: 'Developer Admin',
+      displayName: 'Developer',
+      address: '',
+      signatureDataUrl: '',
       role: 'dev',
       teamId: 'team_main',
       teamRole: 'lead',
@@ -471,37 +97,7 @@ function defaultUsers() {
       salt: devCreds.salt,
       active: true,
       permissions: { ...DEV_PERMISSIONS },
-      notes: 'Full developer & role management access',
-      createdAt: now,
-      lastLoginAt: null,
-    },
-    {
-      id: 'usr_admin_01',
-      username: 'admin',
-      displayName: 'Meera (Admin)',
-      role: 'admin',
-      teamId: 'team_main',
-      teamRole: 'lead',
-      passwordHash: adminCreds.hash,
-      salt: adminCreds.salt,
-      active: true,
-      permissions: { ...ADMIN_PERMISSIONS },
-      notes: 'Co-admin collaborating in Main Campus Team',
-      createdAt: now,
-      lastLoginAt: null,
-    },
-    {
-      id: 'usr_agent_01',
-      username: 'agent',
-      displayName: 'Aarav (Teacher)',
-      role: 'user',
-      teamId: 'team_main',
-      teamRole: 'member',
-      passwordHash: userCreds.hash,
-      salt: userCreds.salt,
-      active: true,
-      permissions: { ...DEFAULT_USER_PERMISSIONS },
-      notes: 'Standard teacher / agent account',
+      notes: '',
       createdAt: now,
       lastLoginAt: null,
     },
@@ -510,23 +106,23 @@ function defaultUsers() {
 
 function createInitialStore() {
   return {
-    version: 2,
+    version: 3,
     mode: 'demo',
     settings: {
       workspaceName: 'PulseWA Tuition CRM',
-      defaultAgent: 'Aarav',
-      agents: ['Aarav', 'Meera', 'Neha', 'Kabir'],
-      defaultShareLink: 'https://shop.example/catalog-2026',
+      defaultAgent: '',
+      agents: [],
+      defaultShareLink: '',
       safeDelayMs: 2500,
       autoReplyEnabled: true,
       autoReplyDelayMs: 1200,
       teamCollabEnabled: true,
     },
-    demo: createDemoDataset(),
+    demo: { chats: {} },
     live: { chats: {} },
-    templates: defaultTemplates(),
-    campaigns: defaultCampaigns(),
-    autoReplies: defaultAutoReplies(),
+    templates: [],
+    campaigns: [],
+    autoReplies: [],
     teams: defaultTeams(),
     users: defaultUsers(),
     auditLog: [],
@@ -567,11 +163,21 @@ export async function initStore() {
     if (state.settings.autoReplyDelayMs === undefined) state.settings.autoReplyDelayMs = 1200;
     if (state.settings.teamCollabEnabled === undefined) state.settings.teamCollabEnabled = true;
     if (!state.mode) state.mode = 'demo';
-    // Migrate legacy accounts missing teamId
+    // Migrate legacy accounts missing fields
     const fallbackTeam = state.teams[0]?.id || '';
     for (const u of state.users) {
       if (u.teamId === undefined) u.teamId = fallbackTeam;
       if (!u.teamRole) u.teamRole = u.role === 'dev' || u.role === 'admin' ? 'lead' : 'member';
+      if (u.address === undefined) u.address = '';
+      if (u.signatureDataUrl === undefined) u.signatureDataUrl = '';
+    }
+    if ((state.version || 1) < 3) {
+      const fakeNotes = new Set(['tnote_1', 'tnote_2']);
+      for (const t of state.teams) {
+        if (Array.isArray(t.notes)) t.notes = t.notes.filter((n) => !fakeNotes.has(n.id));
+      }
+      state.version = 3;
+      await persist();
     }
   } catch {
     state = createInitialStore();
@@ -992,7 +598,7 @@ export async function recordUserLogin(userId) {
   return publicUser(u);
 }
 
-export async function createUserAccount({ username, displayName, password, role = 'user', teamId = '', teamRole = 'member', permissions, notes = '' }) {
+export async function createUserAccount({ username, displayName, address = '', signatureDataUrl = '', password, role = 'user', teamId = '', teamRole = 'member', permissions, notes = '' }) {
   const cleanUser = String(username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
   if (!cleanUser || cleanUser.length < 2) {
     throw new Error('Username must be at least 2 characters (letters, numbers, ., _, -).');
@@ -1005,11 +611,14 @@ export async function createUserAccount({ username, displayName, password, role 
   }
   const normalizedRole = normalizeRole(role);
   const validTeamId = teamId && findTeam(teamId) ? teamId : (state.teams?.[0]?.id || '');
+  const cleanSig = validateSignatureDataUrl(signatureDataUrl);
   const creds = hashPassword(String(password));
   const account = {
     id: makeId('usr'),
     username: cleanUser,
     displayName: String(displayName || cleanUser).trim(),
+    address: String(address || '').trim(),
+    signatureDataUrl: cleanSig,
     role: normalizedRole,
     teamId: validTeamId,
     teamRole: teamRole === 'lead' || normalizedRole !== 'user' ? 'lead' : 'member',
@@ -1062,6 +671,10 @@ export async function updateUserAccount(userId, patch = {}, actorId = null) {
     u.username = cleanUser;
   }
   if (patch.displayName !== undefined) u.displayName = String(patch.displayName).trim() || u.username;
+  if (patch.address !== undefined) u.address = String(patch.address || '').trim();
+  if (patch.signatureDataUrl !== undefined) {
+    u.signatureDataUrl = validateSignatureDataUrl(patch.signatureDataUrl);
+  }
   if (patch.notes !== undefined) u.notes = String(patch.notes).trim();
   if (patch.teamId !== undefined) {
     u.teamId = patch.teamId && findTeam(patch.teamId) ? patch.teamId : '';

@@ -106,53 +106,61 @@
                     android:id="@+id/btnDashMyAccount"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginEnd="6dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
+                    android:minHeight="40dp"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="11dp"
+                    android:paddingHorizontal="13dp"
                     android:text="My Account"
-                    android:textSize="11.5sp" />
+                    android:textAllCaps="false"
+                    android:textSize="13sp" />
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnDashTeam"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginEnd="6dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
+                    android:minHeight="40dp"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="11dp"
+                    android:paddingHorizontal="13dp"
                     android:text="Teams"
-                    android:textSize="11.5sp"
+                    android:textAllCaps="false"
+                    android:textSize="13sp"
                     android:visibility="gone" />
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnDashDevConsole"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginEnd="6dp"
                     android:backgroundTint="@color/dev_bg"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
+                    android:minHeight="40dp"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="11dp"
+                    android:paddingHorizontal="13dp"
                     android:text="Dev Console"
+                    android:textAllCaps="false"
                     android:textColor="@color/dev_ink"
-                    android:textSize="11.5sp"
+                    android:textSize="13sp"
                     android:visibility="gone" />
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnDashSignOut"
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="wrap_content"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
+                    android:minHeight="40dp"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="8dp"
+                    android:paddingHorizontal="10dp"
                     android:text="Out"
+                    android:textAllCaps="false"
                     android:textColor="@color/danger"
-                    android:textSize="11.5sp" />
+                    android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -167,34 +175,40 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRange7"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:minWidth="46dp"
+                android:layout_height="wrap_content"
+                android:minHeight="40dp"
+                android:minWidth="50dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="7d"
-                android:textSize="12sp"
+                android:textAllCaps="false"
+                android:textSize="13sp"
                 android:layout_marginEnd="6dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRange14"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:minWidth="50dp"
+                android:layout_height="wrap_content"
+                android:minHeight="40dp"
+                android:minWidth="54dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="14d"
-                android:textSize="12sp"
+                android:textAllCaps="false"
+                android:textSize="13sp"
                 android:layout_marginEnd="6dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRange30"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:minWidth="50dp"
+                android:layout_height="wrap_content"
+                android:minHeight="40dp"
+                android:minWidth="54dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="30d"
-                android:textSize="12sp" />
+                android:textAllCaps="false"
+                android:textSize="13sp" />
 
             <View
                 android:layout_width="0dp"
@@ -205,11 +219,13 @@
                 android:id="@+id/btnShareReport"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
+                android:layout_height="wrap_content"
+                android:minHeight="40dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="Share CSV"
-                android:textSize="12sp" />
+                android:textAllCaps="false"
+                android:textSize="13sp" />
         </LinearLayout>
 
         <!-- KPI Row 1 -->
@@ -226,10 +242,10 @@
                 android:layout_marginEnd="5dp"
                 android:background="@drawable/bg_card"
                 android:orientation="vertical"
-                android:padding="13dp">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Messages" android:textColor="@color/muted" android:textSize="11.5sp" />
-                <TextView android:id="@+id/tvKpiMsgs" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="@color/ink" android:textSize="22sp" android:textStyle="bold" android:layout_marginTop="2dp" />
-                <TextView android:id="@+id/tvKpiMsgsMeta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 in · 0 out" android:textColor="@color/muted" android:textSize="11sp" android:layout_marginTop="2dp" />
+                android:padding="15dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Messages" android:textColor="@color/muted" android:textSize="13sp" />
+                <TextView android:id="@+id/tvKpiMsgs" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="@color/ink" android:textSize="25sp" android:textStyle="bold" android:layout_marginTop="3dp" />
+                <TextView android:id="@+id/tvKpiMsgsMeta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 in · 0 out" android:textColor="@color/muted" android:textSize="12sp" android:layout_marginTop="3dp" />
             </LinearLayout>
 
             <LinearLayout
@@ -239,10 +255,10 @@
                 android:layout_marginStart="5dp"
                 android:background="@drawable/bg_card"
                 android:orientation="vertical"
-                android:padding="13dp">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Avg Response" android:textColor="@color/muted" android:textSize="11.5sp" />
-                <TextView android:id="@+id/tvKpiResp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0m" android:textColor="@color/ink" android:textSize="22sp" android:textStyle="bold" android:layout_marginTop="2dp" />
-                <TextView android:id="@+id/tvKpiRespMeta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0% under 5m" android:textColor="@color/muted" android:textSize="11sp" android:layout_marginTop="2dp" />
+                android:padding="15dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Avg Response" android:textColor="@color/muted" android:textSize="13sp" />
+                <TextView android:id="@+id/tvKpiResp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0m" android:textColor="@color/ink" android:textSize="25sp" android:textStyle="bold" android:layout_marginTop="3dp" />
+                <TextView android:id="@+id/tvKpiRespMeta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0% under 5m" android:textColor="@color/muted" android:textSize="12sp" android:layout_marginTop="3dp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -260,10 +276,10 @@
                 android:layout_marginEnd="5dp"
                 android:background="@drawable/bg_card"
                 android:orientation="vertical"
-                android:padding="13dp">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Conversations" android:textColor="@color/muted" android:textSize="11.5sp" />
-                <TextView android:id="@+id/tvKpiChats" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="@color/ink" android:textSize="22sp" android:textStyle="bold" android:layout_marginTop="2dp" />
-                <TextView android:id="@+id/tvKpiChatsMeta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 unread" android:textColor="@color/amber" android:textSize="11sp" android:layout_marginTop="2dp" />
+                android:padding="15dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Conversations" android:textColor="@color/muted" android:textSize="13sp" />
+                <TextView android:id="@+id/tvKpiChats" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="@color/ink" android:textSize="25sp" android:textStyle="bold" android:layout_marginTop="3dp" />
+                <TextView android:id="@+id/tvKpiChatsMeta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 unread" android:textColor="@color/amber" android:textSize="12sp" android:layout_marginTop="3dp" />
             </LinearLayout>
 
             <LinearLayout
@@ -273,10 +289,10 @@
                 android:layout_marginStart="5dp"
                 android:background="@drawable/bg_card"
                 android:orientation="vertical"
-                android:padding="13dp">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Open Pipeline" android:textColor="@color/muted" android:textSize="11.5sp" />
-                <TextView android:id="@+id/tvKpiPipe" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:text="₹0" android:textColor="@color/ink" android:textSize="17.5sp" android:textStyle="bold" android:layout_marginTop="2dp" />
-                <TextView android:id="@+id/tvKpiPipeMeta" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:text="Won ₹0" android:textColor="@color/accent" android:textSize="10sp" android:layout_marginTop="2dp" />
+                android:padding="15dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Open Pipeline" android:textColor="@color/muted" android:textSize="13sp" />
+                <TextView android:id="@+id/tvKpiPipe" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:text="₹0" android:textColor="@color/ink" android:textSize="21sp" android:textStyle="bold" android:layout_marginTop="3dp" />
+                <TextView android:id="@+id/tvKpiPipeMeta" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:text="Won ₹0" android:textColor="@color/accent" android:textSize="12sp" android:layout_marginTop="3dp" />
             </LinearLayout>
         </LinearLayout>
 

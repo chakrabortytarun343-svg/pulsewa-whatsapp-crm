@@ -1,6 +1,5 @@
 package com.pulsewa.crm;
 
-import android.app.AlertDialog;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -178,8 +177,11 @@ public class DevConsoleActivity extends AppCompatActivity {
             }
 
             String teamName = PulseWaApp.auth().teamName(a.teamId);
-            tvMeta.setText("Team: " + teamName + (a.active ? " · Active" : " · SUSPENDED")
-                    + (a.notes.isEmpty() ? "" : " · " + a.notes));
+            String meta = "Team: " + teamName + (a.active ? " · Active" : " · SUSPENDED")
+                    + (a.address != null && !a.address.isEmpty() ? "\nAddress: " + a.address : "")
+                    + (a.signatureBase64 != null && !a.signatureBase64.isEmpty() ? " · Signature saved" : "")
+                    + (a.notes.isEmpty() ? "" : "\n" + a.notes);
+            tvMeta.setText(meta);
 
             tvPerms.setText(isDevAcc ? "Full Developer Console, Role & Team control" :
                     isAdminAcc ? "Admin Co-Owner · Leads team & collaborates with other admins" :
@@ -193,7 +195,7 @@ public class DevConsoleActivity extends AppCompatActivity {
             sw.setOnCheckedChangeListener((btn, checked) -> {
                 if (!btn.isPressed()) return;
                 try {
-                    PulseWaApp.auth().updateAccount(a.id, a.displayName, null, a.role, a.teamId, checked,
+                    PulseWaApp.auth().updateAccount(a.id, a.username, a.displayName, a.address, null, a.role, a.teamId, checked,
                             a.canAutoReply, a.canBroadcast, a.canExport, a.canConnectWA, a.notes);
                     PulseWaApp.auth().addAudit(me == null ? "dev" : me.username,
                             checked ? "account_activated" : "account_suspended", "@" + a.username);
@@ -227,7 +229,7 @@ public class DevConsoleActivity extends AppCompatActivity {
             row.findViewById(R.id.btnAccEdit).setOnClickListener(v -> openAccountDialog(a));
             View btnDel = row.findViewById(R.id.btnAccDelete);
             btnDel.setVisibility(isSelf ? View.GONE : View.VISIBLE);
-            btnDel.setOnClickListener(v -> new AlertDialog.Builder(this)
+            btnDel.setOnClickListener(v -> com.pulsewa.crm.ui.DialogUi.styledBuilder(this)
                     .setTitle("Delete @" + a.username + "?")
                     .setPositiveButton("Delete", (d, w) -> {
                         try {
@@ -248,6 +250,7 @@ public class DevConsoleActivity extends AppCompatActivity {
             TextView empty = new TextView(this);
             empty.setText("No accounts match this role filter.");
             empty.setTextColor(getColor(R.color.muted));
+            empty.setTextSize(14f);
             empty.setPadding(8, 20, 8, 20);
             listContainer.addView(empty);
         }
@@ -285,7 +288,7 @@ public class DevConsoleActivity extends AppCompatActivity {
             card.findViewById(R.id.btnTeamEdit).setOnClickListener(v -> openTeamDialog(t));
             View btnDel = card.findViewById(R.id.btnTeamDelete);
             btnDel.setVisibility(isDev && teams.size() > 1 ? View.VISIBLE : View.GONE);
-            btnDel.setOnClickListener(v -> new AlertDialog.Builder(this)
+            btnDel.setOnClickListener(v -> com.pulsewa.crm.ui.DialogUi.styledBuilder(this)
                     .setTitle("Delete \"" + t.name + "\"?")
                     .setMessage("Members will be moved to another active team.")
                     .setPositiveButton("Delete", (d, w) -> {
@@ -307,14 +310,14 @@ public class DevConsoleActivity extends AppCompatActivity {
                 TextView empty = new TextView(this);
                 empty.setText("No handoff notes yet. Tap + Post Note to coordinate with co-admins.");
                 empty.setTextColor(getColor(R.color.muted));
-                empty.setTextSize(11.5f);
+                empty.setTextSize(13f);
                 notesBox.addView(empty);
             } else {
                 for (AuthManager.TeamNote n : t.notes) {
                     LinearLayout item = new LinearLayout(this);
                     item.setOrientation(LinearLayout.VERTICAL);
                     item.setBackgroundColor(getColor(n.pinned ? R.color.accent_soft : R.color.surface_alt));
-                    item.setPadding(24, 16, 24, 16);
+                    item.setPadding(24, 18, 24, 18);
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
                     lp.bottomMargin = 12;
@@ -322,21 +325,21 @@ public class DevConsoleActivity extends AppCompatActivity {
 
                     TextView meta = new TextView(this);
                     meta.setText((n.pinned ? "[PINNED] " : "") + n.author + " (" + n.authorRole.toUpperCase(Locale.ROOT) + ") · " + n.createdAt);
-                    meta.setTextSize(10.5f);
+                    meta.setTextSize(11.5f);
                     meta.setTextColor(getColor(R.color.muted));
                     meta.setTypeface(null, Typeface.BOLD);
 
                     TextView body = new TextView(this);
                     body.setText((n.resolved ? "[DONE] " : "") + n.text);
-                    body.setTextSize(12.5f);
+                    body.setTextSize(13.5f);
                     body.setTextColor(getColor(n.resolved ? R.color.muted : R.color.ink));
-                    body.setPadding(0, 4, 0, 0);
+                    body.setPadding(0, 6, 0, 0);
 
                     item.addView(meta);
                     item.addView(body);
                     item.setOnClickListener(v -> {
                         String[] actions = {n.pinned ? "Unpin" : "Pin", n.resolved ? "Reopen" : "Mark Done", "Delete Note"};
-                        new AlertDialog.Builder(this)
+                        com.pulsewa.crm.ui.DialogUi.styledBuilder(this)
                                 .setTitle("Team Note")
                                 .setItems(actions, (d, which) -> {
                                     if (which == 0) PulseWaApp.auth().toggleNotePin(t.id, n.id);
@@ -360,6 +363,7 @@ public class DevConsoleActivity extends AppCompatActivity {
             TextView empty = new TextView(this);
             empty.setText("No audit entries yet.");
             empty.setTextColor(getColor(R.color.muted));
+            empty.setTextSize(14f);
             empty.setPadding(8, 20, 8, 20);
             listContainer.addView(empty);
             return;
@@ -376,15 +380,15 @@ public class DevConsoleActivity extends AppCompatActivity {
 
             TextView head = new TextView(this);
             head.setText("@" + e.actor + " · " + e.action + " · " + e.createdAt);
-            head.setTextSize(11.5f);
+            head.setTextSize(12.5f);
             head.setTextColor(getColor(R.color.accent_dark));
             head.setTypeface(null, Typeface.BOLD);
 
             TextView body = new TextView(this);
             body.setText(e.detail);
-            body.setTextSize(13f);
+            body.setTextSize(14f);
             body.setTextColor(getColor(R.color.ink));
-            body.setPadding(0, 4, 0, 0);
+            body.setPadding(0, 6, 0, 0);
 
             card.addView(head);
             card.addView(body);
@@ -405,7 +409,7 @@ public class DevConsoleActivity extends AppCompatActivity {
             Toast.makeText(this, "All eligible accounts are already in this team", Toast.LENGTH_SHORT).show();
             return;
         }
-        new AlertDialog.Builder(this)
+        com.pulsewa.crm.ui.DialogUi.styledBuilder(this)
                 .setTitle("Assign to " + team.name)
                 .setItems(labels.toArray(new String[0]), (d, which) -> {
                     try {
@@ -421,12 +425,12 @@ public class DevConsoleActivity extends AppCompatActivity {
     }
 
     private void openPostNoteDialog(AuthManager.Team team) {
-        EditText et = new EditText(this);
-        et.setHint("Write a handoff note for co-admins...");
-        et.setPadding(40, 30, 40, 30);
-        new AlertDialog.Builder(this)
+        LinearLayout box = com.pulsewa.crm.ui.DialogUi.makeContainer(this);
+        EditText et = com.pulsewa.crm.ui.DialogUi.makeInput(this, "Write a handoff note for co-admins...");
+        box.addView(et);
+        com.pulsewa.crm.ui.DialogUi.styledBuilder(this)
                 .setTitle("Post Note · " + team.name)
-                .setView(et)
+                .setView(box)
                 .setPositiveButton("Post", (d, w) -> {
                     try {
                         PulseWaApp.auth().addTeamNote(team.id, et.getText().toString());
@@ -457,7 +461,7 @@ public class DevConsoleActivity extends AppCompatActivity {
             cbStudents.setChecked(existing.sharedStudents);
         }
 
-        new AlertDialog.Builder(this)
+        com.pulsewa.crm.ui.DialogUi.styledBuilder(this)
                 .setTitle(existing == null ? "Create Team" : "Edit " + existing.name)
                 .setView(view)
                 .setPositiveButton("Save", (d, w) -> {
@@ -485,6 +489,7 @@ public class DevConsoleActivity extends AppCompatActivity {
         View view = LayoutInflater.from(this).inflate(R.layout.dialog_account, null);
         EditText etUser = view.findViewById(R.id.etAccUsername);
         EditText etDisplay = view.findViewById(R.id.etAccDisplayName);
+        EditText etAddress = view.findViewById(R.id.etAccAddress);
         EditText etPass = view.findViewById(R.id.etAccPassword);
         EditText etNotes = view.findViewById(R.id.etAccNotes);
         Spinner spRole = view.findViewById(R.id.spAccRole);
@@ -512,6 +517,7 @@ public class DevConsoleActivity extends AppCompatActivity {
             etUser.setText(existing.username);
             etUser.setEnabled(true);
             etDisplay.setText(existing.displayName);
+            etAddress.setText(existing.address == null ? "" : existing.address);
             etPass.setHint("New password (leave blank to keep)");
             etNotes.setText(existing.notes);
             spRole.setSelection("dev".equals(existing.role) ? 2 : "admin".equals(existing.role) ? 1 : 0);
@@ -521,7 +527,7 @@ public class DevConsoleActivity extends AppCompatActivity {
             cbWa.setChecked(existing.canConnectWA);
         }
 
-        new AlertDialog.Builder(this)
+        com.pulsewa.crm.ui.DialogUi.styledBuilder(this)
                 .setTitle(existing == null ? "Add Account" : "Edit @" + existing.username)
                 .setView(view)
                 .setPositiveButton("Save", (d, w) -> {
@@ -534,6 +540,7 @@ public class DevConsoleActivity extends AppCompatActivity {
                             PulseWaApp.auth().createAccount(
                                     etUser.getText().toString(),
                                     etDisplay.getText().toString(),
+                                    etAddress.getText().toString(),
                                     etPass.getText().toString(),
                                     role,
                                     teamId,
@@ -549,6 +556,7 @@ public class DevConsoleActivity extends AppCompatActivity {
                                     existing.id,
                                     newName,
                                     etDisplay.getText().toString(),
+                                    etAddress.getText().toString(),
                                     newPw,
                                     role,
                                     teamId,

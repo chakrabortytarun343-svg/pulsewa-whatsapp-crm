@@ -141,7 +141,7 @@ public class ApiClient {
             c.company = o.optString("company");
             c.stage = o.optString("stage", "new");
             c.dealValue = o.optLong("dealValue", 0);
-            c.owner = o.optString("owner", "Aarav");
+            c.owner = o.optString("owner", "Teacher");
             c.starred = o.optBoolean("starred", false);
             c.unreadCount = o.optInt("unreadCount", 0);
             c.lastMessageText = o.optString("lastMessageText", "");
@@ -165,7 +165,7 @@ public class ApiClient {
         c.company = o.optString("company");
         c.stage = o.optString("stage", "new");
         c.dealValue = o.optLong("dealValue", 0);
-        c.owner = o.optString("owner", "Aarav");
+        c.owner = o.optString("owner", "Teacher");
         c.starred = o.optBoolean("starred", false);
         c.unreadCount = o.optInt("unreadCount", 0);
         c.lastMessageText = o.optString("lastMessageText", "");

@@ -1,50 +1,41 @@
-# PulseWA — WhatsApp Tuition & Sharing CRM (v1.5.0)
+# PulseWA — WhatsApp Tuition & Sharing CRM (v1.6.0)
 
-Built for **Tuition Teachers & Coaching Classes** — complete **Node.js + Baileys Web App** and **Native Material Design 3 Android App** with **real PDF receipts, student rosters, Admin role promotion, collaborative Admin Teams, and hardened device & data security**.
+Built for **Tuition Teachers & Coaching Classes** — complete **Node.js + Baileys Web App** and **Native Material Design 3 Android App** with **real PDF receipts featuring account name, address & uploaded signature, class-wise fee & subject plans, clean empty start, bigger non-clipping UI & rounded pop-ups, and hardened device & data security**.
 
-## Direct Android APK Download (v1.5.0)
-- **[Download PulseWA-CRM-release.apk](https://github.com/chakrabortytarun343-svg/pulsewa-whatsapp-crm/raw/main/downloads/PulseWA-CRM-release.apk)** (Android 7.0+ / target SDK 35, `versionCode 7`, signed release)
+## Direct Android APK Download (v1.6.0)
+- **[Download PulseWA-CRM-release.apk](https://github.com/chakrabortytarun343-svg/pulsewa-whatsapp-crm/raw/main/downloads/PulseWA-CRM-release.apk)** (Android 7.0+ / target SDK 35, `versionCode 8`, signed release)
 
-## What's New in v1.5.0 (Device Safety & Unauthorized Access Protection)
-- **Android Device Safety**:
-  - Disabled `adb`/cloud backups & Android 12+ device-to-device data extraction (`allowBackup="false"`, `fullBackupContent="false"`, `data_extraction_rules.xml`).
-  - Blocked global cleartext HTTP via `network_security_config.xml` (HTTPS enforced for all remote servers; plaintext HTTP allowed only on `localhost`/`127.0.0.1`/`10.0.2.2`).
-  - Encrypted stored session Bearer tokens with hardware-backed **Android Keystore AES-256-GCM** (`SecureCrypto.java`).
-  - Applied **`FLAG_SECURE`** on `LoginActivity` & `DevConsoleActivity` to block screenshots, screen recording, and recents-thumbnail leaks.
-  - Added **15-minute session inactivity auto-lock** and auth guards across `MainActivity`, `TuitionActivity`, and `ChatActivity`.
-  - Disabled HTTP redirects (`setInstanceFollowRedirects(false)`) & capped response reads (`5 MB`) in `ApiClient.java`, sanitized PDF filenames against path traversal, and neutralized CSV formula injection.
-- **Web CRM Access Control**:
-  - Bound server to **`127.0.0.1` loopback by default** (`HOST=0.0.0.0` opt-in for trusted LAN), restricted Socket.IO CORS to same-origin/loopback, disabled `X-Powered-By`, and added `CSP`, `CORP: same-origin`, and `Permissions-Policy` headers.
-  - Locked `data/` directory to `0700` and JSON store files to `0600` (owner-only read/write).
-  - Restricted destructive/global endpoints (`PATCH /api/settings`, `POST /api/demo/reset`, `PATCH /api/tuition/institute`, `DELETE /api/tuition/batches|students|exams/:id`) to `ADMIN` / `DEV` only.
-  - Added **2-hour idle session timeout**, PDF `Content-Disposition` header-injection sanitization, and CSV formula-injection neutralization.
+## What's New in v1.6.0
+- **Account Name & Address on Receipts**:
+  - Dev Console Add/Edit Account now includes an **Address** field on both Web & Android.
+  - Admission and fee payment receipts automatically store and print the issuing account's **display name** and **address** (falling back to optional Institute header info only if blank).
+- **Signature Upload in My Account**:
+  - Upload a signature image (PNG/JPG/WebP, max 500 KB), preview it live, or remove it right inside **My Account** on both Web (with canvas PNG normalization) and Android (with image picker & bitmap scaling).
+  - Uploaded signatures render above the **Authorized Signature** line on generated PDF receipts (`pdfkit` on Web and `PdfDocument` on Android).
+- **Bigger UI, Zero Cut-Off Letters & Polished Action Pop-Ups**:
+  - Enlarged typography, button heights, input heights, padding, and table/card spacing on both Web and Android, replacing tight fixed Android heights (`32dp`–`42dp`) with `wrap_content` + `minHeight` so letters and descenders never clip.
+  - Upgraded modals/dialogs on Web (rounded `20px`, generous padding, smooth entrance animation, backdrop dismiss, crisp action footers) and Android (`Theme.PulseWA.Dialog` with `22dp` rounded corners, elevated typography, emerald primary buttons, and padded inputs via `DialogUi`).
+- **Clean Fresh Start (No Pre-Added Sample Data)**:
+  - Removed all pre-added demo names, tuition batches/groups, exams, sample receipts, chats, templates, auto-replies, and team handoff notes, with targeted v2 upgrade migration stripping known legacy sample IDs while keeping real user-created records intact.
+  - Fresh installs start with only the default Developer account and a single empty `"Main Team"`.
+- **Class-Wise Tuition Fee & Subject Manager**:
+  - Added full **Class Fees** CRUD (`Class Name`, `Subject`, `Monthly Fee`, `Admission Fee`, `Notes`) on both Web and Android.
+  - Student admission now works even before creating any batch, with a **Class Fee & Subject** picker that auto-fills class name, subject, admission fee, monthly fee, and amount paid.
 
-## Previous Updates (v1.4.1 — Android Dashboard Cleanup)
-- Removed duplicate horizontal pill strip, cleaned top bar, moved `Tuition` into the **5-tab bottom navigation bar**, moved `Demo`/`Live` & `Out` into the Account card, fixed emerald active nav pill, rounded avatar/role pills, and `Open Pipeline` text fit.
-
-## What's New in v1.4.0
-- **Sideways Dashboard Taskbar**: Converted the web navigation rail into a sleek sticky horizontal top taskbar giving full width to every view, and added a matching horizontal quick-action taskbar inside the Android Dashboard.
-- **Account + Developer Console Block**: Dedicated Account area (both in the taskbar and as a card at the top of the Dashboard on Web & Android) with **My Account** (profile/password/sign-out), **Teams** (for Admins & Devs), and **Developer Console** right inside the same area when signed in as a Developer.
-- **Clean, Credential-Free Login Window**: Removed all default username/password hints and role-specific placeholders from both Web & Android login screens.
-- **Editable Username & Password in Developer Console**: Developers can now change **both username and password** for any account (including their own Developer account) without losing their active session.
-- **Security & Weakness Hardening**: Added HTTP security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`), brute-force login throttling (Web HTTP `429` + Android 30s lock after 5 bad attempts), `POST /api/auth/profile` self-service password change, and upgraded Android password hashing to **PBKDF2WithHmacSHA256** (10,000 iterations, backward-compatible with legacy SHA-256).
-
-## Previous Updates (v1.3.0)
-- **3-Tier Roles & Admin Promotion**: `USER` (Teacher/Staff), `ADMIN` (Co-Owner/Team Lead), and `DEV` (Developer) with one-click `Make Admin` / `Remove Admin` controls, live search, role filter chips, and audit logging.
-- **Admins Working in Teams**: Multi-team Workspace with global/per-team collaboration mode toggles, shared inbox/student flags, member management, and real-time Admin Handoff Notes.
+## Previous Highlights
+- **v1.5.0 (Device Safety & Access Control)**: Android Keystore AES-256-GCM token encryption, `allowBackup="false"`, `network_security_config.xml`, `FLAG_SECURE` on sensitive screens, 15-min idle auto-lock, `127.0.0.1` default Web bind, strict Socket.IO CORS, CSP/CORP/Permissions-Policy, `0700`/`0600` store permissions, RBAC on destructive routes, PDF path sanitization, CSV formula neutralization.
+- **v1.4.1 / v1.4.0**: Sideways Web top taskbar, Account + Dev Console block, 5-tab Android bottom navigation, credential-free login screens, editable username & password in Dev Console, brute-force login throttle, PBKDF2 password hashing on Android.
+- **v1.3.0**: 3-tier roles (`USER` / `ADMIN` / `DEV`), one-click `Make Admin` / `Remove Admin`, collaborative Admin Teams with handoff notes.
 
 ## Tuition Teacher Features
-- **New Student Admission** — student & parent details, batch assignment, admission + monthly fee, payment mode, auto roll number & receipt number.
-- **Admission & Fee Success Receipt PDFs** — official branded A4 PDF receipts (`pdfkit` on web, native `PdfDocument` on Android) ready to print or share on WhatsApp.
-- **Fees Due Tracker & WhatsApp Alerts** — overdue/partial/paid tracking, record payments (auto-generates receipt), add monthly fee cycle, and send one-tap or batch fee reminders.
-- **Exam Alerts** — schedule tests with date, time, marks & syllabus, and alert the exact batch on WhatsApp.
-- **Existing Students Roster PDF** — filter by batch or all students and export a clean formatted PDF directory.
-- **Specific Batch WhatsApp Group Links** — store each class invite link (`https://chat.whatsapp.com/...`) and send the right link on admission or to an entire batch.
+- **Class-Wise Fee & Subject Plans** — add, edit, and delete fees per class and subject.
+- **New Student Admission** — optional batch assignment, auto roll/receipt number, and instant receipt PDF with issuer name, address & signature.
+- **Fees Due Tracker & WhatsApp Alerts** — overdue/partial/paid tracking, record payments, monthly fee cycle, and one-tap/batch fee reminders.
+- **Exam Alerts, Roster PDF & Specific Batch Group Links**.
 
 ## CRM, Automation & Auth Features
-- **Account Login & Developer Login Windows** (`agent / user123` and `dev / dev123` — change passwords inside **Dev Console**).
-- **Custom Auto-Replies (`+ Add Reply` / `+ Add`)** — automatic keyword responses on incoming WhatsApp Web messages with cooldowns & group skipping.
-- **Quick Analytics Dashboard, 3-Pane Inbox, Pipeline Board, Share Templates & Direct WhatsApp Web QR Login**.
+- **Account Login & Developer Login Windows** (no hardcoded credential hints on login screens — update credentials anytime inside **Developer Console**).
+- **Custom Auto-Replies**, **Quick Analytics Dashboard**, **3-Pane Inbox**, **Pipeline Board**, **Share Templates**, and **Direct WhatsApp Web QR Login**.
 
 ## Quick Start (Web Server)
 Requires **Node.js 20+**.

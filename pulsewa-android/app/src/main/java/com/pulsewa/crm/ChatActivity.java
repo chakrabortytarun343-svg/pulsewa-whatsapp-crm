@@ -244,7 +244,9 @@ public class ChatActivity extends AppCompatActivity {
                         } else {
                             PulseWaApp.repo().addNote(chat.id, noteText);
                         }
-                        chat.notes.add(0, new Models.Note("n", noteText, "Aarav", System.currentTimeMillis()));
+                        com.pulsewa.crm.data.AuthManager.Account cur = PulseWaApp.auth().getCurrentUser();
+                        String noteAuthor = cur == null ? "Teacher" : (cur.displayName == null || cur.displayName.isEmpty() ? cur.username : cur.displayName);
+                        chat.notes.add(0, new Models.Note("n", noteText, noteAuthor, System.currentTimeMillis()));
                     }
                     persistMeta();
                     render();

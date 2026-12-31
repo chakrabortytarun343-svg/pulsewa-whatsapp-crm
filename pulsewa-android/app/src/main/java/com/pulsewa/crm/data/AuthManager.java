@@ -23,6 +23,7 @@ public class AuthManager {
     private static final String KEY_USERS = "users_v2";
     private static final String KEY_TEAMS = "teams_v1";
     private static final String KEY_AUDIT = "audit_v1";
+    private static final String KEY_CLEAN_V2 = "clean_seed_v2";
     private static final String KEY_COLLAB_GLOBAL = "team_collab_enabled";
     private static final String KEY_CURRENT_USER = "current_user_id";
     private static final String KEY_CURRENT_TOKEN = "current_server_token";
@@ -33,6 +34,8 @@ public class AuthManager {
         public String displayName;
         public String role; // "user" | "admin" | "dev"
         public String teamId = "";
+        public String address = "";
+        public String signatureBase64 = ""; // raw PNG/JPG/WebP base64 or data URL
         public String salt;
         public String passwordHash;
         public boolean active = true;
@@ -138,22 +141,12 @@ public class AuthManager {
         teams.clear();
         Team main = new Team();
         main.id = "team_main";
-        main.name = "Main Campus Team";
-        main.branch = "HQ · BrightMinds";
-        main.description = "Shared workspace for co-admins & teachers handling admissions and parent chats.";
+        main.name = "Main Team";
+        main.branch = "";
+        main.description = "Shared workspace for co-admins & teachers.";
         main.collabMode = true;
         main.sharedInbox = true;
         main.sharedStudents = true;
-
-        TeamNote n1 = new TeamNote();
-        n1.id = "tnote_1";
-        n1.author = "Meera (Admin)";
-        n1.authorRole = "admin";
-        n1.text = "Shared fee reminders with Class 10 Maths. Verify UPI screenshots before issuing receipts.";
-        n1.pinned = true;
-        n1.resolved = false;
-        n1.createdAt = nowLabel();
-        main.notes.add(n1);
         teams.add(main);
         saveTeams();
     }
@@ -163,35 +156,15 @@ public class AuthManager {
         Account dev = new Account();
         dev.id = "usr_dev_01";
         dev.username = "dev";
-        dev.displayName = "Developer Admin";
+        dev.displayName = "Developer";
         dev.role = "dev";
         dev.teamId = "team_main";
+        dev.address = "";
+        dev.signatureBase64 = "";
         dev.salt = makeSalt();
         dev.passwordHash = hashPassword("dev123", dev.salt);
-        dev.notes = "Full developer & role management access";
+        dev.notes = "";
         accounts.add(dev);
-
-        Account admin = new Account();
-        admin.id = "usr_admin_01";
-        admin.username = "admin";
-        admin.displayName = "Meera (Admin)";
-        admin.role = "admin";
-        admin.teamId = "team_main";
-        admin.salt = makeSalt();
-        admin.passwordHash = hashPassword("admin123", admin.salt);
-        admin.notes = "Co-admin collaborating in Main Campus Team";
-        accounts.add(admin);
-
-        Account agent = new Account();
-        agent.id = "usr_agent_01";
-        agent.username = "agent";
-        agent.displayName = "Aarav (Teacher)";
-        agent.role = "user";
-        agent.teamId = "team_main";
-        agent.salt = makeSalt();
-        agent.passwordHash = hashPassword("user123", agent.salt);
-        agent.notes = "Standard teacher account";
-        accounts.add(agent);
         save();
     }
 
@@ -239,7 +212,6 @@ public class AuthManager {
         accounts.clear();
         String raw = prefs.getString(KEY_USERS, null);
         if (raw == null) {
-            // Migrate legacy v1 users if present
             raw = prefs.getString("users_v1", null);
         }
         if (raw == null) {
@@ -248,7 +220,6 @@ public class AuthManager {
             try {
                 JSONArray arr = new JSONArray(raw);
                 String fallbackTeam = teams.isEmpty() ? "" : teams.get(0).id;
-                boolean hasAdmin = false;
                 for (int i = 0; i < arr.length(); i++) {
                     JSONObject o = arr.getJSONObject(i);
                     Account a = new Account();
@@ -256,8 +227,9 @@ public class AuthManager {
                     a.username = o.optString("username");
                     a.displayName = o.optString("displayName", a.username);
                     a.role = normalizeRole(o.optString("role", "user"));
-                    if ("admin".equals(a.role)) hasAdmin = true;
                     a.teamId = o.optString("teamId", fallbackTeam);
+                    a.address = o.optString("address", "");
+                    a.signatureBase64 = o.optString("signatureBase64", "");
                     a.salt = o.optString("salt");
                     a.passwordHash = o.optString("passwordHash");
                     a.active = o.optBoolean("active", true);
@@ -270,22 +242,24 @@ public class AuthManager {
                 }
                 if (accounts.isEmpty()) {
                     seedDefaults();
-                } else if (!hasAdmin && findByUsername("admin") == null) {
-                    Account admin = new Account();
-                    admin.id = "usr_admin_01";
-                    admin.username = "admin";
-                    admin.displayName = "Meera (Admin)";
-                    admin.role = "admin";
-                    admin.teamId = fallbackTeam;
-                    admin.salt = makeSalt();
-                    admin.passwordHash = hashPassword("admin123", admin.salt);
-                    admin.notes = "Co-admin collaborating in Main Campus Team";
-                    accounts.add(Math.min(1, accounts.size()), admin);
-                    save();
                 }
             } catch (JSONException e) {
                 seedDefaults();
             }
+        }
+
+        // One-time v1.6.0 cleanup of pre-seeded sample accounts/notes
+        if (!prefs.getBoolean(KEY_CLEAN_V2, false)) {
+            for (Team t : teams) {
+                if ("HQ · BrightMinds".equals(t.branch)) t.branch = "";
+                if ("Main Campus Team".equals(t.name)) t.name = "Main Team";
+                t.notes.removeIf(n -> "tnote_1".equals(n.id) || "tnote_2".equals(n.id));
+            }
+            saveTeams();
+            accounts.removeIf(a -> "usr_admin_01".equals(a.id) || "usr_agent_01".equals(a.id));
+            if (accounts.isEmpty()) seedDefaults();
+            else save();
+            prefs.edit().putBoolean(KEY_CLEAN_V2, true).apply();
         }
 
         auditLog.clear();
@@ -316,6 +290,8 @@ public class AuthManager {
                 o.put("displayName", a.displayName);
                 o.put("role", a.role);
                 o.put("teamId", a.teamId == null ? "" : a.teamId);
+                o.put("address", a.address == null ? "" : a.address);
+                o.put("signatureBase64", a.signatureBase64 == null ? "" : a.signatureBase64);
                 o.put("salt", a.salt);
                 o.put("passwordHash", a.passwordHash);
                 o.put("active", a.active);
@@ -547,10 +523,28 @@ public class AuthManager {
     }
 
     public void updateOwnProfile(String displayName, String currentPassword, String newPassword) throws Exception {
+        updateOwnProfile(displayName, null, null, currentPassword, newPassword);
+    }
+
+    public void updateOwnProfile(String displayName, String address, String signatureBase64,
+                                 String currentPassword, String newPassword) throws Exception {
         Account me = getCurrentUser();
         if (me == null) throw new Exception("Not signed in.");
         if (displayName != null && !displayName.trim().isEmpty()) {
             me.displayName = displayName.trim();
+        }
+        if (address != null) {
+            me.address = address.trim();
+        }
+        if (signatureBase64 != null) {
+            String trimmed = signatureBase64.trim();
+            if (!trimmed.isEmpty()) {
+                String raw = trimmed.contains(",") ? trimmed.substring(trimmed.indexOf(',') + 1) : trimmed;
+                if (raw.length() > 700_000) {
+                    throw new Exception("Signature image is too large (max ~500 KB).");
+                }
+            }
+            me.signatureBase64 = trimmed;
         }
         if (newPassword != null && !newPassword.isEmpty()) {
             if (!verifyPassword(currentPassword == null ? "" : currentPassword, me.salt, me.passwordHash)) {
@@ -564,10 +558,18 @@ public class AuthManager {
         }
         save();
         addAudit(me.username, "profile_updated",
-                (newPassword != null && !newPassword.isEmpty()) ? "Updated profile & password" : "Updated display name");
+                (newPassword != null && !newPassword.isEmpty()) ? "Updated profile & password" : "Updated profile");
     }
 
     public Account createAccount(String username, String displayName, String password, String role,
+                                 String teamId,
+                                 boolean canAutoReply, boolean canBroadcast, boolean canExport, boolean canConnectWA,
+                                 String notes) throws Exception {
+        return createAccount(username, displayName, "", password, role, teamId,
+                canAutoReply, canBroadcast, canExport, canConnectWA, notes);
+    }
+
+    public Account createAccount(String username, String displayName, String address, String password, String role,
                                  String teamId,
                                  boolean canAutoReply, boolean canBroadcast, boolean canExport, boolean canConnectWA,
                                  String notes) throws Exception {
@@ -579,6 +581,8 @@ public class AuthManager {
         a.id = "usr_" + UUID.randomUUID().toString().substring(0, 8);
         a.username = clean;
         a.displayName = displayName == null || displayName.trim().isEmpty() ? clean : displayName.trim();
+        a.address = address == null ? "" : address.trim();
+        a.signatureBase64 = "";
         a.role = normalizeRole(role);
         a.teamId = teamId != null && findTeam(teamId) != null ? teamId : (teams.isEmpty() ? "" : teams.get(0).id);
         a.salt = makeSalt();
@@ -603,7 +607,7 @@ public class AuthManager {
         if (target == null) throw new Exception("Account not found.");
         String prev = target.role;
         String next = normalizeRole(role);
-        updateAccount(target.id, target.username, target.displayName, null, next, target.teamId, target.active,
+        updateAccount(target.id, target.username, target.displayName, target.address, null, next, target.teamId, target.active,
                 target.canAutoReply, target.canBroadcast, target.canExport, target.canConnectWA, target.notes);
         Account me = getCurrentUser();
         addAudit(me == null ? "dev" : me.username, "role_changed",
@@ -624,11 +628,18 @@ public class AuthManager {
     public void updateAccount(String id, String displayName, String newPassword, String role, String teamId, Boolean active,
                               boolean canAutoReply, boolean canBroadcast, boolean canExport, boolean canConnectWA,
                               String notes) throws Exception {
-        updateAccount(id, null, displayName, newPassword, role, teamId, active,
+        updateAccount(id, null, displayName, null, newPassword, role, teamId, active,
                 canAutoReply, canBroadcast, canExport, canConnectWA, notes);
     }
 
     public void updateAccount(String id, String newUsername, String displayName, String newPassword, String role, String teamId, Boolean active,
+                              boolean canAutoReply, boolean canBroadcast, boolean canExport, boolean canConnectWA,
+                              String notes) throws Exception {
+        updateAccount(id, newUsername, displayName, null, newPassword, role, teamId, active,
+                canAutoReply, canBroadcast, canExport, canConnectWA, notes);
+    }
+
+    public void updateAccount(String id, String newUsername, String displayName, String address, String newPassword, String role, String teamId, Boolean active,
                               boolean canAutoReply, boolean canBroadcast, boolean canExport, boolean canConnectWA,
                               String notes) throws Exception {
         Account target = null;
@@ -660,6 +671,7 @@ public class AuthManager {
             target.username = cleanUser;
         }
         if (displayName != null && !displayName.trim().isEmpty()) target.displayName = displayName.trim();
+        if (address != null) target.address = address.trim();
         target.role = nextRole;
         if (teamId != null) {
             target.teamId = findTeam(teamId) != null ? teamId : "";

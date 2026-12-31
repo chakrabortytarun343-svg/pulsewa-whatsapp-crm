@@ -7,15 +7,41 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="18dp">
+        android:paddingHorizontal="20dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="8dp">
 
-        <EditText android:id="@+id/etAdmitStudent" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Student Full Name" android:inputType="textPersonName" android:paddingHorizontal="10dp" />
-        <EditText android:id="@+id/etAdmitParent" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Parent / Guardian Name" android:inputType="textPersonName" android:paddingHorizontal="10dp" />
-        <EditText android:id="@+id/etAdmitPhone" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Parent WhatsApp (+91 98200 12345)" android:inputType="phone" android:paddingHorizontal="10dp" />
-        <Spinner android:id="@+id/spAdmitBatch" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" />
-        <EditText android:id="@+id/etAdmitAdmFee" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Admission Fee (Rs.)" android:inputType="number" android:paddingHorizontal="10dp" android:text="500" />
-        <EditText android:id="@+id/etAdmitMoFee" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Monthly Tuition Fee (Rs.)" android:inputType="number" android:paddingHorizontal="10dp" android:text="2000" />
-        <EditText android:id="@+id/etAdmitPaid" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginBottom="8dp" android:background="@drawable/bg_input" android:hint="Amount Paid Now (Rs.)" android:inputType="number" android:paddingHorizontal="10dp" android:text="2500" />
-        <Spinner android:id="@+id/spAdmitMode" android:layout_width="match_parent" android:layout_height="42dp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:text="Student Name" android:textColor="@color/ink_2" android:textSize="13sp" android:textStyle="bold" />
+        <EditText android:id="@+id/etAdmitStudent" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_input" android:hint="Student full name" android:inputType="textPersonName" android:minHeight="48dp" android:paddingHorizontal="14dp" android:paddingVertical="10dp" android:textSize="15sp" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:text="Parent / Guardian" android:textColor="@color/ink_2" android:textSize="13sp" android:textStyle="bold" />
+        <EditText android:id="@+id/etAdmitParent" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_input" android:hint="Parent / guardian name" android:inputType="textPersonName" android:minHeight="48dp" android:paddingHorizontal="14dp" android:paddingVertical="10dp" android:textSize="15sp" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:text="Parent WhatsApp Phone" android:textColor="@color/ink_2" android:textSize="13sp" android:textStyle="bold" />
+        <EditText android:id="@+id/etAdmitPhone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_input" android:hint="+91 98200 12345" android:inputType="phone" android:minHeight="48dp" android:paddingHorizontal="14dp" android:paddingVertical="10dp" android:textSize="15sp" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:text="Class Fee &amp; Subject Plan (auto-fill)" android:textColor="@color/ink_2" android:textSize="13sp" android:textStyle="bold" />
+        <Spinner android:id="@+id/spAdmitClassFee" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:minHeight="48dp" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:text="Batch Group (optional)" android:textColor="@color/ink_2" android:textSize="13sp" android:textStyle="bold" />
+        <Spinner android:id="@+id/spAdmitBatch" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:minHeight="48dp" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:text="Class Name" android:textColor="@color/ink_2" android:textSize="13sp" android:textStyle="bold" />
+        <EditText android:id="@+id/etAdmitClassName" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_input" android:hint="e.g., Class 10" android:inputType="textCapWords" android:minHeight="48dp" android:paddingHorizontal="14dp" android:paddingVertical="10dp" android:textSize="15sp" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:text="Subject" android:textColor="@color/ink_2" android:textSize="13sp" android:textStyle="bold" />
+        <EditText android:id="@+id/etAdmitSubject" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_input" android:hint="e.g., Mathematics" android:inputType="textCapWords" android:minHeight="48dp" android:paddingHorizontal="14dp" android:paddingVertical="10dp" android:textSize="15sp" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:text="Admission Fee (₹)" android:textColor="@color/ink_2" android:textSize="13sp" android:textStyle="bold" />
+        <EditText android:id="@+id/etAdmitAdmFee" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_input" android:hint="0" android:inputType="number" android:minHeight="48dp" android:paddingHorizontal="14dp" android:paddingVertical="10dp" android:text="0" android:textSize="15sp" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:text="Monthly Tuition Fee (₹)" android:textColor="@color/ink_2" android:textSize="13sp" android:textStyle="bold" />
+        <EditText android:id="@+id/etAdmitMoFee" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_input" android:hint="0" android:inputType="number" android:minHeight="48dp" android:paddingHorizontal="14dp" android:paddingVertical="10dp" android:text="0" android:textSize="15sp" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:text="Amount Paid Now (₹)" android:textColor="@color/ink_2" android:textSize="13sp" android:textStyle="bold" />
+        <EditText android:id="@+id/etAdmitPaid" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_input" android:hint="0" android:inputType="number" android:minHeight="48dp" android:paddingHorizontal="14dp" android:paddingVertical="10dp" android:text="0" android:textSize="15sp" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:text="Payment Mode" android:textColor="@color/ink_2" android:textSize="13sp" android:textStyle="bold" />
+        <Spinner android:id="@+id/spAdmitMode" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" />
     </LinearLayout>
 </ScrollView>

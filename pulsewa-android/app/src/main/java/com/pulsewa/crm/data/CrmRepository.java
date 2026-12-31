@@ -21,9 +21,9 @@ import java.util.UUID;
 
 public class CrmRepository {
     private static final String PREFS = "pulsewa_crm_prefs";
-    private static final String KEY_CHATS = "demo_chats_v1";
-    private static final String KEY_TEMPLATES = "templates_v1";
-    private static final String KEY_AUTO_REPLIES = "auto_replies_v1";
+    private static final String KEY_CHATS = "demo_chats_v2";
+    private static final String KEY_TEMPLATES = "templates_v2";
+    private static final String KEY_AUTO_REPLIES = "auto_replies_v2";
     private static final String KEY_AR_ENABLED = "auto_reply_enabled";
     private static final String KEY_SERVER_URL = "server_url";
     private static final String KEY_MODE = "workspace_mode"; // demo | live
@@ -65,7 +65,7 @@ public class CrmRepository {
     }
 
     public String getDefaultShareLink() {
-        return prefs.getString(KEY_SHARE_LINK, "https://shop.example/catalog-2026");
+        return prefs.getString(KEY_SHARE_LINK, "");
     }
 
     public void setDefaultShareLink(String link) {
@@ -129,7 +129,7 @@ public class CrmRepository {
         c.company = company == null ? "" : company.trim();
         c.stage = stage == null || stage.isEmpty() ? "new" : stage;
         c.dealValue = value;
-        c.owner = "Aarav";
+        c.owner = "Teacher";
         c.lastMessageText = "Contact added";
         c.lastMessageAtMs = System.currentTimeMillis();
         c.lastMessageFromMe = true;
@@ -173,7 +173,7 @@ public class CrmRepository {
     public void addNote(String chatId, String text) {
         Models.Conversation c = findChat(chatId);
         if (c == null) return;
-        c.notes.add(0, new Models.Note("n_" + UUID.randomUUID().toString().substring(0, 8), text.trim(), "Aarav", System.currentTimeMillis()));
+        c.notes.add(0, new Models.Note("n_" + UUID.randomUUID().toString().substring(0, 8), text.trim(), "Teacher", System.currentTimeMillis()));
         if (!isLiveMode()) saveDemo();
     }
 
@@ -380,121 +380,11 @@ public class CrmRepository {
     }
 
     private void seedDemoChats() {
-        addSeed("919820112233@s.whatsapp.net", "Priya Nair", "+91 98201 12233", "Kaveri Studio", "proposal", 48000, "Aarav", true, 2,
-                new String[]{"VIP", "Hot Lead", "Quote Sent"},
-                new Object[][]{
-                        {false, 6, 10, 12, "Hi! Could you share pricing for 120 custom gift hampers?"},
-                        {true, 6, 10, 16, "Hi Priya! Corporate tier is ₹400/unit with logo sleeves. Sharing revised quote."},
-                        {false, 4, 15, 24, "Can we swap dark chocolate for roasted almonds?"},
-                        {true, 4, 15, 31, "Yes, no extra cost above 100 units! Quote ₹48,000 sent."},
-                        {false, 0, 9, 44, "Finance approved! Please send the GST invoice link so I can release the advance."}
-                },
-                "Annual corporate gifting client — strong Q1 reorder potential.");
-
-        addSeed("919811223344@s.whatsapp.net", "Rohan Mehta", "+91 98112 23344", "Mehta Retail Hub", "won", 125000, "Neha", true, 0,
-                new String[]{"Wholesale", "VIP", "Repeat"},
-                new Object[][]{
-                        {false, 12, 11, 5, "Stock low on SKU-204 matte bottles. Need 500 pcs."},
-                        {true, 12, 11, 9, "620 pcs ready in Pune warehouse at ₹250 wholesale."},
-                        {false, 8, 16, 50, "Received in great condition! Will reorder travel mugs next week."},
-                        {true, 8, 16, 58, "Awesome Rohan! Will ping the new mug catalog before Monday."}
-                },
-                "Same-day NEFT payer. Ask for referral.");
-
-        addSeed("919900445566@s.whatsapp.net", "Ananya Iyer", "+91 99004 45566", "Solace Interiors", "qualified", 32000, "Aarav", false, 1,
-                new String[]{"Catalog", "Follow-up"},
-                new Object[][]{
-                        {false, 9, 12, 40, "Do you offer trade discounts for interior studios?"},
-                        {true, 9, 12, 48, "Yes! 18% off curated orders. Sharing 2026 trade brochure."},
-                        {false, 1, 11, 28, "Love the terracotta & brushed brass set. Samples available in Bengaluru?"}
-                },
-                "Offer sample pickup at Indiranagar partner store.");
-
-        addSeed("919765432109@s.whatsapp.net", "Vikram Sharma", "+91 97654 32109", "NorthStar Events", "followup", 74000, "Kabir", true, 0,
-                new String[]{"Quote Sent", "Hot Lead"},
-                new Object[][]{
-                        {false, 11, 16, 8, "Need 250 welcome kits for our January summit."},
-                        {true, 11, 16, 20, "Quoted ₹296/unit with notebook, pen, tote & badge."},
-                        {true, 2, 10, 5, "Quick check-in Vikram — let us know if you need mockup images!"}
-                },
-                "Sponsor approval pending; nudge Thursday morning.");
-
-        addSeed("919898123456@s.whatsapp.net", "Arjun Kapoor", "+91 98981 23456", "PeakFit Gyms", "new", 55000, "Kabir", false, 1,
-                new String[]{"Hot Lead"},
-                new Object[][]{
-                        {false, 0, 11, 15, "Got your contact from Rohan Mehta. Looking for branded shaker bottles for 4 gyms."}
-                },
-                "Warm referral from Rohan Mehta — reply first!");
-
-        addSeed("919845678901@s.whatsapp.net", "Sneha Patel", "+91 98456 78901", "Bloom Wellness", "won", 28500, "Neha", false, 0,
-                new String[]{"Repeat", "Catalog"},
-                new Object[][]{
-                        {false, 10, 9, 50, "Saw your WhatsApp broadcast for the diffuser bundle!"},
-                        {true, 10, 9, 54, "Bundle is ₹28,500 for 30 studio units with refills."},
-                        {false, 9, 10, 25, "Paid! Thanks for the super fast turnaround."}
-                },
-                null);
-
-        addSeed("919700987654@s.whatsapp.net", "Meera Reddy", "+91 97009 87654", "Deccan Hospitality", "proposal", 92000, "Aarav", false, 0,
-                new String[]{"Wholesale", "Quote Sent"},
-                new Object[][]{
-                        {false, 5, 14, 30, "Renovating 38 boutique rooms — need trays and dispensers."},
-                        {true, 5, 14, 42, "Sent tailored 38-room quote totaling ₹92,000."},
-                        {false, 3, 11, 4, "Can we do 45-day net credit after 30% deposit?"},
-                        {true, 3, 11, 22, "We usually do 30-day net with 40% advance — checking with finance."}
-                },
-                "Finance approval pending for credit terms.");
-
-        addSeed("919910223344@s.whatsapp.net", "Siddharth Rao", "+91 99102 23344", "Veranda Coffee Co.", "followup", 36000, "Neha", false, 1,
-                new String[]{"Wholesale", "Follow-up"},
-                new Object[][]{
-                        {false, 4, 13, 5, "Interested in 100 matte olive espresso cups with logo."},
-                        {true, 4, 13, 18, "MOQ is 100 at ₹360/cup. Checking kiln lead time!"},
-                        {false, 2, 17, 42, "Let me know once you confirm dispatch dates."}
-                },
-                null);
-
-        sortChats(demoChats);
-    }
-
-    private void addSeed(String id, String name, String phone, String company, String stage, long val,
-                         String owner, boolean starred, int unread, String[] tags, Object[][] msgs, String note) {
-        Models.Conversation c = new Models.Conversation();
-        c.id = id;
-        c.name = name;
-        c.phone = phone;
-        c.company = company;
-        c.stage = stage;
-        c.dealValue = val;
-        c.owner = owner;
-        c.starred = starred;
-        c.unreadCount = unread;
-        Collections.addAll(c.tags, tags);
-        for (int i = 0; i < msgs.length; i++) {
-            Object[] row = msgs[i];
-            boolean out = (Boolean) row[0];
-            long ts = ago((Integer) row[1], (Integer) row[2], (Integer) row[3]);
-            c.messages.add(new Models.Message(id + "_" + i, out, (String) row[4], ts, out ? "read" : "received"));
-        }
-        if (!c.messages.isEmpty()) {
-            Models.Message last = c.messages.get(c.messages.size() - 1);
-            c.lastMessageText = last.text;
-            c.lastMessageAtMs = last.timestampMs;
-            c.lastMessageFromMe = last.fromMe;
-        }
-        if (note != null) {
-            c.notes.add(new Models.Note("note_" + id.hashCode(), note, owner, ago(1, 12, 0)));
-        }
-        demoChats.add(c);
+        demoChats.clear();
     }
 
     private void seedTemplates() {
-        templates.add(new Models.Template("tpl_welcome", "Warm Lead Welcome", "Greeting",
-                "Hi {{name}}, thanks for connecting! Here is our latest catalog link: {{link}}. Reply with what you need and I will share pricing right away.", 34));
-        templates.add(new Models.Template("tpl_followup", "Proposal Follow-up", "Sales",
-                "Hi {{name}}, checking in on the proposal we shared for {{company}}. Happy to adjust quantities or hop on a quick call! ({{agent}})", 22));
-        templates.add(new Models.Template("tpl_drop", "New Drop Share", "Broadcast",
-                "Hey {{name}}! Our new collection is live with wholesale rates: {{link}} — reply YES to reserve a sample kit.", 19));
+        templates.clear();
     }
 
     private void loadDemo() {
@@ -538,7 +428,7 @@ public class CrmRepository {
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.getJSONObject(i);
                 templates.add(new Models.Template(o.getString("id"), o.getString("name"),
-                        o.optString("category", "Sales"), o.getString("body"), o.optInt("usageCount", 0)));
+                        o.optString("category", "General"), o.getString("body"), o.optInt("usageCount", 0)));
             }
         } catch (JSONException e) {
             seedTemplates();
@@ -611,7 +501,7 @@ public class CrmRepository {
         c.company = o.optString("company");
         c.stage = o.optString("stage", "new");
         c.dealValue = o.optLong("dealValue", 0);
-        c.owner = o.optString("owner", "Aarav");
+        c.owner = o.optString("owner", "Teacher");
         c.starred = o.optBoolean("starred", false);
         c.unreadCount = o.optInt("unreadCount", 0);
         c.lastMessageText = o.optString("lastMessageText", "");
@@ -632,7 +522,7 @@ public class CrmRepository {
             for (int i = 0; i < na.length(); i++) {
                 JSONObject no = na.optJSONObject(i);
                 if (no != null) c.notes.add(new Models.Note(no.optString("id"), no.optString("text"),
-                        no.optString("author", "Aarav"), no.optLong("ts")));
+                        no.optString("author", "Teacher"), no.optLong("ts")));
             }
         }
         return c;
@@ -715,16 +605,7 @@ public class CrmRepository {
     }
 
     private void seedAutoReplies() {
-        autoReplies.add(new Models.AutoReplyRule(
-                "ar_welcome", "Greeting Reply", "contains", "hi, hello, hey",
-                "Hi {{name}}! Thanks for messaging us. Check our quick catalog: {{link}}",
-                true, true, 30, 12
-        ));
-        autoReplies.add(new Models.AutoReplyRule(
-                "ar_price", "Pricing & Quote", "contains", "price, pricing, rate, quote",
-                "Hi {{name}}! Here is our latest pricing: {{link}}. Reply with quantity for a custom quote!",
-                true, true, 15, 8
-        ));
+        autoReplies.clear();
     }
 
     private void loadAutoReplies() {

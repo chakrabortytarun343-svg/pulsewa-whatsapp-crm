@@ -67,6 +67,8 @@ import {
   getTuitionSnapshot,
   getInstitute,
   updateInstitute,
+  saveClassFee,
+  deleteClassFee,
   findBatch,
   saveBatch,
   deleteBatch,
@@ -306,6 +308,12 @@ app.post('/api/auth/profile', requireAuth, async (req, res) => {
     if (req.body?.displayName !== undefined) {
       patch.displayName = String(req.body.displayName).trim();
     }
+    if (req.body?.address !== undefined) {
+      patch.address = String(req.body.address || '').trim();
+    }
+    if (req.body?.signatureDataUrl !== undefined) {
+      patch.signatureDataUrl = req.body.signatureDataUrl;
+    }
     const newPassword = String(req.body?.newPassword || '');
     if (newPassword) {
       const currentPassword = String(req.body?.currentPassword || '');
@@ -318,7 +326,12 @@ app.post('/api/auth/profile', requireAuth, async (req, res) => {
       patch.password = newPassword;
     }
     const updated = await updateUserAccount(raw.id, patch, req.user.id);
-    await appendAuditLog(updated.username, 'profile_updated', newPassword ? 'Updated profile & password' : 'Updated display name');
+    const changes = [];
+    if (newPassword) changes.push('password');
+    if (req.body?.signatureDataUrl !== undefined) changes.push(updated.hasSignature ? 'signature uploaded' : 'signature removed');
+    if (req.body?.address !== undefined) changes.push('address');
+    if (req.body?.displayName !== undefined) changes.push('profile');
+    await appendAuditLog(updated.username, 'profile_updated', `Updated ${changes.join(', ') || 'profile'}`);
     res.json({ user: updated });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -399,6 +412,7 @@ app.patch('/api/dev/users/:id', requireDev, async (req, res) => {
     if (req.body?.teamId !== undefined) details.push(`team=${findTeam(updated.teamId)?.name || 'none'}`);
     if (req.body?.permissions) details.push('permissions updated');
     if (req.body?.displayName) details.push('renamed');
+    if (req.body?.address !== undefined) details.push('address updated');
     await appendAuditLog(req.user.username, 'account_updated', `${updated.username}: ${details.join(', ') || 'modified'}`);
     res.json(nextToken ? { ...updated, newToken: nextToken } : updated);
   } catch (err) {
@@ -920,7 +934,7 @@ app.post('/api/auto-replies/test', requireAuth, async (req, res) => {
   }
   const settings = getSettings();
   const mode = getMode();
-  const contact = (chatId && getConversation(chatId, mode)) || { name: 'Priya Nair', company: 'Kaveri Studio', owner: settings.defaultAgent };
+  const contact = (chatId && getConversation(chatId, mode)) || { name: 'Student Parent', company: '', owner: settings.defaultAgent || req.user.displayName };
   const replyText = renderTemplate(matched.reply, contact, settings);
 
   if (simulate && chatId && mode === 'demo') {
@@ -1006,6 +1020,27 @@ app.patch('/api/tuition/institute', requireAdminOrDev, async (req, res) => {
   res.json(updated);
 });
 
+// Class-wise Tuition Fee & Subject CRUD
+app.get('/api/tuition/class-fees', requireAuth, (_req, res) => {
+  res.json({ items: getTuitionSnapshot().classFees || [] });
+});
+
+app.post('/api/tuition/class-fees', requireAuth, async (req, res) => {
+  try {
+    const saved = await saveClassFee(req.body || {}, req.user);
+    io.emit('crm:tuition_refresh', {});
+    res.status(201).json(saved);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete('/api/tuition/class-fees/:id', requireAuth, async (req, res) => {
+  await deleteClassFee(req.params.id);
+  io.emit('crm:tuition_refresh', {});
+  res.json({ ok: true });
+});
+
 app.post('/api/tuition/batches', requireAuth, async (req, res) => {
   if (!String(req.body?.name || '').trim()) {
     return res.status(400).json({ error: 'Batch name is required.' });
@@ -1023,9 +1058,10 @@ app.delete('/api/tuition/batches/:id', requireAdminOrDev, async (req, res) => {
 
 app.post('/api/tuition/students/admit', requireAuth, async (req, res) => {
   try {
-    const result = await admitStudent(req.body || {});
+    const result = await admitStudent(req.body || {}, req.user);
     const inst = getInstitute();
     const { student, receipt, batch } = result;
+    const issuerLabel = receipt.issuedByName || inst.name || req.user.displayName || 'Tuition Classes';
     const jid = normalizeJid(student.parentPhone);
     if (jid) {
       await upsertConversation(
@@ -1033,7 +1069,7 @@ app.post('/api/tuition/students/admit', requireAuth, async (req, res) => {
           id: jid,
           name: `${student.studentName} (${student.parentName || 'Parent'})`,
           phone: student.parentPhone,
-          company: batch?.name || 'Tuition Student',
+          company: batch?.name || student.className || 'Tuition Student',
           stage: student.feesDue > 0 ? 'followup' : 'won',
           dealValue: student.monthlyFee,
           tags: ['Tuition', student.feesDue > 0 ? 'Fees Due' : 'Admitted'],
@@ -1043,16 +1079,18 @@ app.post('/api/tuition/students/admit', requireAuth, async (req, res) => {
     }
 
     const receiptMsg = [
-      `Admission Confirmed - ${inst.name}`,
+      `Admission Confirmed - ${issuerLabel}`,
+      receipt.issuedByAddress ? receipt.issuedByAddress : null,
       `Student: ${student.studentName} (${student.rollNo})`,
-      `Batch: ${student.batchName}`,
+      `Class / Batch: ${student.batchName}`,
+      student.subject ? `Subject: ${student.subject}` : null,
       batch?.schedule ? `Schedule: ${batch.schedule}` : null,
       `Receipt No: ${receipt.receiptNo}`,
       `Total Fee: Rs. ${receipt.totalFee.toLocaleString('en-IN')}`,
       `Paid: Rs. ${receipt.amountPaid.toLocaleString('en-IN')} (${receipt.paymentMode})`,
       `Balance Due: Rs. ${receipt.balanceDue.toLocaleString('en-IN')}`,
       batch?.groupLink ? `\nJoin your batch WhatsApp group:\n${batch.groupLink}` : null,
-      `\nWelcome to ${inst.name}!`,
+      `\nWelcome to ${issuerLabel}!`,
     ].filter(Boolean).join('\n');
 
     const waLink = toWaLink(student.parentPhone, receiptMsg);
@@ -1073,18 +1111,20 @@ app.post('/api/tuition/students/admit', requireAuth, async (req, res) => {
 
 app.post('/api/tuition/students/:id/pay', requireAuth, async (req, res) => {
   try {
-    const result = await recordFeePayment(req.params.id, req.body || {});
+    const result = await recordFeePayment(req.params.id, req.body || {}, req.user);
     const inst = getInstitute();
     const { student, receipt } = result;
+    const issuerLabel = receipt.issuedByName || inst.name || req.user.displayName || 'Tuition Classes';
     const msg = [
-      `Fee Receipt - ${inst.name}`,
+      `Fee Receipt - ${issuerLabel}`,
+      receipt.issuedByAddress ? receipt.issuedByAddress : null,
       `Receipt No: ${receipt.receiptNo}`,
       `Student: ${student.studentName} (${student.rollNo})`,
-      `Batch: ${student.batchName}`,
+      `Class / Batch: ${student.batchName}`,
       `Amount Paid: Rs. ${receipt.amountPaid.toLocaleString('en-IN')} (${receipt.paymentMode})`,
       `Remaining Balance: Rs. ${receipt.balanceDue.toLocaleString('en-IN')}`,
       `Thank you!`,
-    ].join('\n');
+    ].filter(Boolean).join('\n');
     io.emit('crm:tuition_refresh', {});
     res.status(201).json({
       student,
@@ -1218,17 +1258,19 @@ app.post('/api/tuition/alerts/send', requireAuth, async (req, res) => {
       const s = targets[i];
       const batch = findBatch(s.batchId);
       let msg = '';
+      const brandLabel = inst.name || req.user.displayName || 'Tuition Classes';
+      const teacherLabel = inst.teacherName || req.user.displayName || brandLabel;
       if (type === 'fee_due') {
-        msg = `Fee Reminder - ${inst.name}\n\nDear ${s.parentName || 'Parent'},\nTuition fee of Rs. ${Number(s.feesDue || 0).toLocaleString('en-IN')} is due for ${s.studentName} (${s.batchName}).\nDue Date: ${s.dueDate || 'Soon'}\n${inst.upiId ? `UPI ID: ${inst.upiId}\n` : ''}Kindly share the payment screenshot once paid.\nThank you, ${inst.teacherName || inst.name}`;
+        msg = `Fee Reminder - ${brandLabel}\n\nDear ${s.parentName || 'Parent'},\nTuition fee of Rs. ${Number(s.feesDue || 0).toLocaleString('en-IN')} is due for ${s.studentName} (${s.batchName}).\nDue Date: ${s.dueDate || 'Soon'}\n${inst.upiId ? `UPI ID: ${inst.upiId}\n` : ''}Kindly share the payment screenshot once paid.\nThank you, ${teacherLabel}`;
       } else if (type === 'exam') {
-        msg = `Exam Alert - ${inst.name}\n\nDear ${s.parentName || 'Parent'} / ${s.studentName},\nUpcoming Test: *${exam.title}*\nSubject: ${exam.subject || s.batchName}\nDate: ${exam.date}\nTime: ${exam.time}\n${exam.room ? `Room: ${exam.room}\n` : ''}Max Marks: ${exam.maxMarks}\nSyllabus: ${exam.syllabus || 'As taught in class'}\n\nPlease arrive 10 minutes early.\n- ${inst.teacherName || inst.name}`;
+        msg = `Exam Alert - ${brandLabel}\n\nDear ${s.parentName || 'Parent'} / ${s.studentName},\nUpcoming Test: *${exam.title}*\nSubject: ${exam.subject || s.batchName}\nDate: ${exam.date}\nTime: ${exam.time}\n${exam.room ? `Room: ${exam.room}\n` : ''}Max Marks: ${exam.maxMarks}\nSyllabus: ${exam.syllabus || 'As taught in class'}\n\nPlease arrive 10 minutes early.\n- ${teacherLabel}`;
       } else {
         const gLink = batch?.groupLink || req.body?.customLink || '';
         if (!gLink) {
           results.push({ studentId: s.id, studentName: s.studentName, parentPhone: s.parentPhone, batchName: s.batchName, ok: false, error: 'No group link set for this batch', waLink: '', message: '' });
           continue;
         }
-        msg = `WhatsApp Batch Group Invite - ${inst.name}\n\nDear ${s.parentName || 'Parent'} / ${s.studentName},\nPlease join the official *${s.batchName}* WhatsApp group for class timings, notes & updates:\n${gLink}\n\nSchedule: ${batch?.schedule || 'As notified'}\n- ${inst.teacherName || inst.name}`;
+        msg = `WhatsApp Batch Group Invite - ${brandLabel}\n\nDear ${s.parentName || 'Parent'} / ${s.studentName},\nPlease join the official *${s.batchName}* WhatsApp group for class timings, notes & updates:\n${gLink}\n\nSchedule: ${batch?.schedule || 'As notified'}\n- ${teacherLabel}`;
       }
 
       const waLink = toWaLink(s.parentPhone, msg);
