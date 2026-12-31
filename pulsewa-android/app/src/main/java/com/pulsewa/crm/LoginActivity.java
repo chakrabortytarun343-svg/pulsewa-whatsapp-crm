@@ -61,21 +61,21 @@ public class LoginActivity extends AppCompatActivity {
             tabDev.setTextColor(getColor(R.color.amber));
             tabUser.setBackgroundColor(0x00000000);
             tabUser.setTextColor(getColor(R.color.muted));
-            tvSubtitle.setText("Developer Portal — manage normal accounts");
+            tvSubtitle.setText("Developer Portal — accounts, roles & teams");
             btnSubmit.setText("Sign In as Developer");
-            btnSubmit.setBackgroundColor(0xFF1F2937);
-            tvHint.setText("Default developer: dev / dev123");
-            etUsername.setHint("dev");
+            btnSubmit.setBackgroundColor(getColor(R.color.dev_bg));
+            tvHint.setVisibility(View.GONE);
+            etUsername.setHint("Enter username");
         } else {
             tabUser.setBackgroundColor(getColor(R.color.surface));
             tabUser.setTextColor(getColor(R.color.accent));
             tabDev.setBackgroundColor(0x00000000);
             tabDev.setTextColor(getColor(R.color.muted));
-            tvSubtitle.setText("Sign in to manage WhatsApp conversations");
-            btnSubmit.setText("Sign In to CRM");
+            tvSubtitle.setText("Tuition & WhatsApp workspace");
+            btnSubmit.setText("Sign In to Workspace");
             btnSubmit.setBackgroundColor(getColor(R.color.accent));
-            tvHint.setText("Default account: agent / user123");
-            etUsername.setHint("agent");
+            tvHint.setVisibility(View.GONE);
+            etUsername.setHint("Enter username");
         }
     }
 

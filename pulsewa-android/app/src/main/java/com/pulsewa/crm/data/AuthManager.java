@@ -101,12 +101,37 @@ public class AuthManager {
 
     private static String hashPassword(String password, String salt) {
         try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] digest = md.digest((salt + ":" + password).getBytes(StandardCharsets.UTF_8));
-            return Base64.encodeToString(digest, Base64.NO_WRAP);
+            byte[] saltBytes = Base64.decode(salt, Base64.NO_WRAP);
+            javax.crypto.spec.PBEKeySpec spec = new javax.crypto.spec.PBEKeySpec(
+                    password.toCharArray(), saltBytes, 10000, 256);
+            byte[] digest = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                    .generateSecret(spec).getEncoded();
+            return "pbkdf2$" + Base64.encodeToString(digest, Base64.NO_WRAP);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+    }
+
+    private static boolean verifyPassword(String password, String salt, String expectedHash) {
+        if (password == null || salt == null || expectedHash == null) return false;
+        if (expectedHash.startsWith("pbkdf2$")) {
+            return constantTimeEquals(hashPassword(password, salt), expectedHash);
+        }
+        // Legacy SHA-256 compatibility for pre-v1.4.0 accounts
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest((salt + ":" + password).getBytes(StandardCharsets.UTF_8));
+            return constantTimeEquals(Base64.encodeToString(digest, Base64.NO_WRAP), expectedHash);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static boolean constantTimeEquals(String a, String b) {
+        if (a == null || b == null) return false;
+        byte[] ba = a.getBytes(StandardCharsets.UTF_8);
+        byte[] bb = b.getBytes(StandardCharsets.UTF_8);
+        return MessageDigest.isEqual(ba, bb);
     }
 
     private void seedDefaultTeams() {
@@ -451,9 +476,22 @@ public class AuthManager {
         return u != null && ("dev".equals(u.role) || "admin".equals(u.role));
     }
 
+    private int failedLoginCount = 0;
+    private long lockUntilMs = 0;
+
     public Account login(String username, String password, boolean requireDev) throws Exception {
+        long now = System.currentTimeMillis();
+        if (lockUntilMs > now) {
+            long waitSec = Math.max(1, (lockUntilMs - now + 999) / 1000);
+            throw new Exception("Too many failed attempts. Try again in " + waitSec + "s.");
+        }
         Account a = findByUsername(username);
-        if (a == null || !hashPassword(password == null ? "" : password, a.salt).equals(a.passwordHash)) {
+        if (a == null || !verifyPassword(password == null ? "" : password, a.salt, a.passwordHash)) {
+            failedLoginCount++;
+            if (failedLoginCount >= 5) {
+                lockUntilMs = now + 30_000L;
+                failedLoginCount = 0;
+            }
             throw new Exception(requireDev ? "Invalid developer credentials." : "Invalid username or password.");
         }
         if (requireDev && !"dev".equals(a.role)) {
@@ -462,9 +500,38 @@ public class AuthManager {
         if (!a.active) {
             throw new Exception("This account has been suspended by a developer.");
         }
+        failedLoginCount = 0;
+        lockUntilMs = 0;
+        // Seamless upgrade from legacy SHA-256 to PBKDF2 on successful login
+        if (a.passwordHash != null && !a.passwordHash.startsWith("pbkdf2$")) {
+            a.salt = makeSalt();
+            a.passwordHash = hashPassword(password, a.salt);
+            save();
+        }
         setSession(a, "");
         addAudit(a.username, requireDev ? "dev_login" : "login", "Signed in (" + a.role.toUpperCase(Locale.ROOT) + ")");
         return a;
+    }
+
+    public void updateOwnProfile(String displayName, String currentPassword, String newPassword) throws Exception {
+        Account me = getCurrentUser();
+        if (me == null) throw new Exception("Not signed in.");
+        if (displayName != null && !displayName.trim().isEmpty()) {
+            me.displayName = displayName.trim();
+        }
+        if (newPassword != null && !newPassword.isEmpty()) {
+            if (!verifyPassword(currentPassword == null ? "" : currentPassword, me.salt, me.passwordHash)) {
+                throw new Exception("Current password is incorrect.");
+            }
+            if (newPassword.length() < 4) {
+                throw new Exception("New password must be at least 4 characters.");
+            }
+            me.salt = makeSalt();
+            me.passwordHash = hashPassword(newPassword, me.salt);
+        }
+        save();
+        addAudit(me.username, "profile_updated",
+                (newPassword != null && !newPassword.isEmpty()) ? "Updated profile & password" : "Updated display name");
     }
 
     public Account createAccount(String username, String displayName, String password, String role,
@@ -503,7 +570,7 @@ public class AuthManager {
         if (target == null) throw new Exception("Account not found.");
         String prev = target.role;
         String next = normalizeRole(role);
-        updateAccount(target.id, target.displayName, null, next, target.teamId, target.active,
+        updateAccount(target.id, target.username, target.displayName, null, next, target.teamId, target.active,
                 target.canAutoReply, target.canBroadcast, target.canExport, target.canConnectWA, target.notes);
         Account me = getCurrentUser();
         addAudit(me == null ? "dev" : me.username, "role_changed",
@@ -524,6 +591,13 @@ public class AuthManager {
     public void updateAccount(String id, String displayName, String newPassword, String role, String teamId, Boolean active,
                               boolean canAutoReply, boolean canBroadcast, boolean canExport, boolean canConnectWA,
                               String notes) throws Exception {
+        updateAccount(id, null, displayName, newPassword, role, teamId, active,
+                canAutoReply, canBroadcast, canExport, canConnectWA, notes);
+    }
+
+    public void updateAccount(String id, String newUsername, String displayName, String newPassword, String role, String teamId, Boolean active,
+                              boolean canAutoReply, boolean canBroadcast, boolean canExport, boolean canConnectWA,
+                              String notes) throws Exception {
         Account target = null;
         for (Account a : accounts) if (a.id.equals(id)) target = a;
         if (target == null) throw new Exception("Account not found.");
@@ -542,6 +616,16 @@ public class AuthManager {
             if (otherDevs == 0) throw new Exception("Cannot disable or demote the last active developer account.");
         }
 
+        if (newUsername != null) {
+            String cleanUser = newUsername.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._-]", "");
+            if (cleanUser.length() < 2) throw new Exception("Username must be at least 2 characters.");
+            for (Account x : accounts) {
+                if (!x.id.equals(target.id) && x.username.equalsIgnoreCase(cleanUser)) {
+                    throw new Exception("Username \"" + cleanUser + "\" is already taken.");
+                }
+            }
+            target.username = cleanUser;
+        }
         if (displayName != null && !displayName.trim().isEmpty()) target.displayName = displayName.trim();
         target.role = nextRole;
         if (teamId != null) {

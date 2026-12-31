@@ -507,7 +507,7 @@ public class DevConsoleActivity extends AppCompatActivity {
 
         if (existing != null) {
             etUser.setText(existing.username);
-            etUser.setEnabled(false);
+            etUser.setEnabled(true);
             etDisplay.setText(existing.displayName);
             etPass.setHint("New password (leave blank to keep)");
             etNotes.setText(existing.notes);
@@ -539,10 +539,14 @@ public class DevConsoleActivity extends AppCompatActivity {
                             );
                             Toast.makeText(this, "Account created", Toast.LENGTH_SHORT).show();
                         } else {
+                            String oldName = existing.username;
+                            String newName = etUser.getText().toString().trim();
+                            String newPw = etPass.getText().toString();
                             PulseWaApp.auth().updateAccount(
                                     existing.id,
+                                    newName,
                                     etDisplay.getText().toString(),
-                                    etPass.getText().toString(),
+                                    newPw,
                                     role,
                                     teamId,
                                     existing.active,
@@ -550,8 +554,10 @@ public class DevConsoleActivity extends AppCompatActivity {
                                     etNotes.getText().toString()
                             );
                             AuthManager.Account me = PulseWaApp.auth().getCurrentUser();
-                            PulseWaApp.auth().addAudit(me == null ? "dev" : me.username, "account_updated",
-                                    "@" + existing.username + " (role=" + role.toUpperCase(Locale.ROOT) + ")");
+                            String detail = "@" + oldName + (oldName.equalsIgnoreCase(existing.username) ? "" : " -> @" + existing.username)
+                                    + (newPw.isEmpty() ? "" : " (password changed)")
+                                    + " (role=" + role.toUpperCase(Locale.ROOT) + ")";
+                            PulseWaApp.auth().addAudit(me == null ? "dev" : me.username, "account_updated", detail);
                             Toast.makeText(this, "Account updated", Toast.LENGTH_SHORT).show();
                         }
                         render();

@@ -22,6 +22,8 @@ import com.pulsewa.crm.data.Models;
 public class DashboardFragment extends Fragment {
     private int rangeDays = 14;
     private TextView tvMsgs, tvMsgsMeta, tvResp, tvRespMeta, tvChats, tvChatsMeta, tvPipe, tvPipeMeta;
+    private TextView tvAccAvatar, tvAccName, tvAccRole, tvAccMeta;
+    private View tbDevConsole, btnDashTeam, btnDashDevConsole;
     private BarChartView barChart;
     private HeatmapView heatmapView;
     private LinearLayout pipelineRows;
@@ -46,6 +48,27 @@ public class DashboardFragment extends Fragment {
         btn14 = v.findViewById(R.id.btnRange14);
         btn30 = v.findViewById(R.id.btnRange30);
 
+        tvAccAvatar = v.findViewById(R.id.tvDashAccAvatar);
+        tvAccName = v.findViewById(R.id.tvDashAccName);
+        tvAccRole = v.findViewById(R.id.tvDashAccRole);
+        tvAccMeta = v.findViewById(R.id.tvDashAccMeta);
+        tbDevConsole = v.findViewById(R.id.tbDevConsole);
+        btnDashTeam = v.findViewById(R.id.btnDashTeam);
+        btnDashDevConsole = v.findViewById(R.id.btnDashDevConsole);
+
+        // Wire sideways horizontal taskbar
+        v.findViewById(R.id.tbInbox).setOnClickListener(x -> switchMainTab(R.id.nav_inbox));
+        v.findViewById(R.id.tbTuition).setOnClickListener(x -> startActivity(new Intent(requireContext(), com.pulsewa.crm.TuitionActivity.class)));
+        v.findViewById(R.id.tbShare).setOnClickListener(x -> switchMainTab(R.id.nav_share));
+        v.findViewById(R.id.tbConnect).setOnClickListener(x -> switchMainTab(R.id.nav_connect));
+        v.findViewById(R.id.tbAccount).setOnClickListener(x -> openMyAccountDialog());
+        tbDevConsole.setOnClickListener(x -> startActivity(new Intent(requireContext(), com.pulsewa.crm.DevConsoleActivity.class)));
+
+        // Wire Account + Dev Console block
+        v.findViewById(R.id.btnDashMyAccount).setOnClickListener(x -> openMyAccountDialog());
+        btnDashTeam.setOnClickListener(x -> startActivity(new Intent(requireContext(), com.pulsewa.crm.DevConsoleActivity.class)));
+        btnDashDevConsole.setOnClickListener(x -> startActivity(new Intent(requireContext(), com.pulsewa.crm.DevConsoleActivity.class)));
+
         btn7.setOnClickListener(x -> setRange(7));
         btn14.setOnClickListener(x -> setRange(14));
         btn30.setOnClickListener(x -> setRange(30));
@@ -58,6 +81,97 @@ public class DashboardFragment extends Fragment {
         btnExport.setOnClickListener(x -> shareQuickReport());
         render();
         return v;
+    }
+
+    private void switchMainTab(int navId) {
+        if (getActivity() instanceof com.pulsewa.crm.MainActivity) {
+            ((com.pulsewa.crm.MainActivity) getActivity()).switchToTab(navId);
+        }
+    }
+
+    private void renderAccountBlock() {
+        com.pulsewa.crm.data.AuthManager.Account u = PulseWaApp.auth().getCurrentUser();
+        if (u == null) return;
+        boolean isDev = "dev".equals(u.role);
+        boolean isAdmin = "admin".equals(u.role);
+        String name = u.displayName == null || u.displayName.isEmpty() ? u.username : u.displayName;
+        tvAccAvatar.setText(name.substring(0, 1).toUpperCase(java.util.Locale.ROOT));
+        tvAccName.setText(name);
+        tvAccRole.setText(u.role.toUpperCase(java.util.Locale.ROOT));
+        if (isDev) {
+            tvAccRole.setBackgroundColor(requireContext().getColor(R.color.dev_bg));
+            tvAccRole.setTextColor(requireContext().getColor(R.color.dev_ink));
+        } else if (isAdmin) {
+            tvAccRole.setBackgroundColor(requireContext().getColor(R.color.admin_soft));
+            tvAccRole.setTextColor(requireContext().getColor(R.color.accent_dark));
+        } else {
+            tvAccRole.setBackgroundColor(requireContext().getColor(R.color.surface_alt));
+            tvAccRole.setTextColor(requireContext().getColor(R.color.ink_2));
+        }
+        tvAccMeta.setText("@" + u.username + " · Team: " + PulseWaApp.auth().teamName(u.teamId));
+        btnDashTeam.setVisibility((isDev || isAdmin) ? View.VISIBLE : View.GONE);
+        btnDashDevConsole.setVisibility(isDev ? View.VISIBLE : View.GONE);
+        tbDevConsole.setVisibility(isDev ? View.VISIBLE : View.GONE);
+    }
+
+    private void openMyAccountDialog() {
+        com.pulsewa.crm.data.AuthManager.Account u = PulseWaApp.auth().getCurrentUser();
+        if (u == null) return;
+        LinearLayout form = new LinearLayout(requireContext());
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(48, 28, 48, 12);
+
+        TextView info = new TextView(requireContext());
+        info.setText("@" + u.username + " · " + u.role.toUpperCase(java.util.Locale.ROOT)
+                + " · Team: " + PulseWaApp.auth().teamName(u.teamId));
+        info.setTextColor(requireContext().getColor(R.color.muted));
+        info.setTextSize(12f);
+        info.setPadding(0, 0, 0, 16);
+
+        android.widget.EditText etDisplay = new android.widget.EditText(requireContext());
+        etDisplay.setHint("Display Name");
+        etDisplay.setText(u.displayName);
+
+        android.widget.EditText etCurr = new android.widget.EditText(requireContext());
+        etCurr.setHint("Current Password (to change password)");
+        etCurr.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+
+        android.widget.EditText etNew = new android.widget.EditText(requireContext());
+        etNew.setHint("New Password (optional)");
+        etNew.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+
+        form.addView(info);
+        form.addView(etDisplay);
+        form.addView(etCurr);
+        form.addView(etNew);
+
+        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(requireContext())
+                .setTitle("My Account")
+                .setView(form)
+                .setPositiveButton("Save", (d, w) -> {
+                    try {
+                        PulseWaApp.auth().updateOwnProfile(
+                                etDisplay.getText().toString(),
+                                etCurr.getText().toString(),
+                                etNew.getText().toString()
+                        );
+                        renderAccountBlock();
+                        android.widget.Toast.makeText(requireContext(), "Account updated", android.widget.Toast.LENGTH_SHORT).show();
+                    } catch (Exception e) {
+                        android.widget.Toast.makeText(requireContext(), e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton("Sign Out", (d, w) -> {
+                    PulseWaApp.auth().logout();
+                    startActivity(new Intent(requireContext(), com.pulsewa.crm.LoginActivity.class));
+                    if (getActivity() != null) getActivity().finish();
+                });
+
+        if ("dev".equals(u.role)) {
+            builder.setNeutralButton("Dev Console", (d, w) ->
+                    startActivity(new Intent(requireContext(), com.pulsewa.crm.DevConsoleActivity.class)));
+        }
+        builder.show();
     }
 
     @Override
@@ -89,6 +203,7 @@ public class DashboardFragment extends Fragment {
     }
 
     private void render() {
+        renderAccountBlock();
         updateRangeButtons();
         Models.AnalyticsSummary a = PulseWaApp.repo().computeAnalytics(rangeDays);
         tvMsgs.setText(String.valueOf(a.totalMessages));

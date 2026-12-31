@@ -1655,3 +1655,282 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
   gap: 8px;
 }
 .team-note-form input { flex: 1; }
+
+/* ===== Sideways Horizontal Taskbar & Account Block (v1.4.0) ===== */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  width: 100%;
+}
+
+.sidebar.taskbar {
+  position: sticky;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  flex-direction: row;
+  align-items: center;
+  padding: 8px 18px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-right: 0;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+  z-index: 40;
+}
+
+.taskbar-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 1520px;
+  margin: 0 auto;
+  flex-wrap: nowrap;
+}
+
+.taskbar-brand {
+  padding: 0;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.taskbar-nav {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+.taskbar-nav::-webkit-scrollbar { display: none; }
+
+.taskbar-nav .nav-item {
+  width: auto;
+  flex-shrink: 0;
+  padding: 7px 12px;
+  font-size: 13px;
+  gap: 6px;
+  white-space: nowrap;
+  border-radius: 9px;
+}
+
+.taskbar-nav .nav-badge {
+  margin-left: 3px;
+}
+
+.taskbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.taskbar-mode {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+.taskbar-mode .mode-btn {
+  padding: 4px 9px;
+  font-size: 11.5px;
+  border-radius: 7px;
+}
+
+.session-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.account-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 4px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+}
+
+.account-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  padding: 2px 6px;
+  border-radius: 9px;
+  text-align: left;
+  transition: background 0.14s ease;
+}
+.account-btn:hover { background: rgba(15, 23, 42, 0.04); }
+
+.avatar-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #0d7d67 0%, #095849 100%);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.account-btn-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.account-btn-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.dev-pill-btn {
+  width: auto !important;
+  flex-shrink: 0;
+  padding: 6px 10px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  background: #0f172a !important;
+  color: #f8fafc !important;
+  border-radius: 8px !important;
+  gap: 5px;
+  white-space: nowrap;
+}
+.dev-pill-btn:hover { background: #1e293b !important; }
+.dev-pill-btn.active {
+  background: var(--accent) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+.main-wrap {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+}
+
+.subbar.topbar {
+  position: static;
+  background: transparent;
+  backdrop-filter: none;
+  border-bottom: 1px solid var(--border);
+  padding: 14px 24px;
+  max-width: 1520px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.content {
+  max-width: 1520px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 18px 24px 36px;
+}
+
+/* Dedicated Account + Dev Console Block on Dashboard */
+.dash-account-block {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.dash-acc-left {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.dash-acc-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #0d7d67 0%, #095849 100%);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.dash-acc-name {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dash-acc-meta {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.dash-acc-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.my-acc-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 1120px) {
+  .taskbar-top { flex-wrap: wrap; gap: 8px; }
+  .taskbar-nav { order: 3; width: 100%; border-top: 1px solid var(--border); padding-top: 6px; }
+  .taskbar-right { margin-left: auto; }
+}
+
+@media (max-width: 680px) {
+  .sidebar.taskbar { padding: 8px 12px; }
+  .subbar.topbar { padding: 12px 14px; }
+  .content { padding: 14px 14px 32px; }
+  .account-btn-meta { display: none; }
+  .session-pill .session-label { display: none; }
+  .dash-account-block { padding: 14px; }
+}

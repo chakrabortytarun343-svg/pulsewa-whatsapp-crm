@@ -118,8 +118,8 @@ function switchAuthTab(portal = 'user') {
   $('#devLoginForm').classList.toggle('hidden', !isDev);
   $('#authCard').classList.toggle('dev-mode', isDev);
   $('#authPortalSubtitle').textContent = isDev
-    ? 'Developer portal — manage normal accounts'
-    : 'Sign in to manage WhatsApp conversations';
+    ? 'Developer portal — accounts, roles & teams'
+    : 'Tuition & WhatsApp workspace';
   $('#userLoginError').classList.add('hidden');
   $('#devLoginError').classList.add('hidden');
 }
@@ -204,6 +204,63 @@ function switchView(view) {
   if (view === 'dev') refreshDevConsole();
 }
 
+function renderDashAccountBlock() {
+  const host = $('#dashAccountBlock');
+  const u = state.user;
+  if (!host || !u) return;
+  const role = u.role === 'dev' ? 'dev' : u.role === 'admin' ? 'admin' : 'user';
+  const isDev = role === 'dev';
+  const isAdmin = role === 'admin';
+  const initial = String(u.displayName || u.username || 'U').trim().charAt(0).toUpperCase() || 'U';
+  const teamLabel = (state.teams || []).find((t) => t.id === u.teamId)?.name || 'Main Campus';
+  host.innerHTML = `
+    <div class="dash-acc-left">
+      <div class="dash-acc-avatar">${esc(initial)}</div>
+      <div>
+        <div class="dash-acc-name">
+          <span>${esc(u.displayName || u.username)}</span>
+          <span class="role-badge${isDev ? ' dev' : isAdmin ? ' admin' : ''}">${isDev ? 'DEV' : isAdmin ? 'ADMIN' : 'USER'}</span>
+        </div>
+        <div class="dash-acc-meta">@${esc(u.username)} · Team: <strong>${esc(teamLabel)}</strong></div>
+      </div>
+    </div>
+    <div class="dash-acc-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="dashMyAccBtn">My Account</button>
+      ${(isDev || isAdmin) ? '<button type="button" class="btn btn-ghost btn-sm" id="dashTeamBtn">Team Workspace</button>' : ''}
+      ${isDev ? '<button type="button" class="btn dev-pill-btn btn-sm" id="dashDevConsoleBtn">Developer Console</button>' : ''}
+      <button type="button" class="btn btn-ghost btn-sm" style="color:var(--danger)" id="dashSignOutBtn">Sign Out</button>
+    </div>
+  `;
+  $('#dashMyAccBtn')?.addEventListener('click', openMyAccountModal);
+  $('#dashTeamBtn')?.addEventListener('click', () => switchView('teams'));
+  $('#dashDevConsoleBtn')?.addEventListener('click', () => switchView('dev'));
+  $('#dashSignOutBtn')?.addEventListener('click', () => $('#logoutBtn')?.click());
+}
+
+function openMyAccountModal() {
+  const u = state.user;
+  if (!u) return;
+  const role = u.role === 'dev' ? 'dev' : u.role === 'admin' ? 'admin' : 'user';
+  const isDev = role === 'dev';
+  const initial = String(u.displayName || u.username || 'U').trim().charAt(0).toUpperCase() || 'U';
+  const teamLabel = (state.teams || []).find((t) => t.id === u.teamId)?.name || 'Unassigned';
+  $('#myAccountSummary').innerHTML = `
+    <div class="dash-acc-avatar">${esc(initial)}</div>
+    <div>
+      <div class="dash-acc-name">
+        <span>${esc(u.displayName || u.username)}</span>
+        <span class="role-badge${isDev ? ' dev' : role === 'admin' ? ' admin' : ''}">${role.toUpperCase()}</span>
+      </div>
+      <div class="dash-acc-meta">@${esc(u.username)} · Team: ${esc(teamLabel)}</div>
+    </div>
+  `;
+  $('#myAccDisplayName').value = u.displayName || u.username;
+  $('#myAccCurrentPw').value = '';
+  $('#myAccNewPw').value = '';
+  $('#myAccOpenDevBtn')?.classList.toggle('hidden', !isDev);
+  $('#myAccountModal').classList.remove('hidden');
+}
+
 function renderUserUi() {
   const u = state.user;
   if (!u) return;
@@ -213,6 +270,8 @@ function renderUserUi() {
   const isPrivileged = isDev || isAdmin;
   $('#currentUserName').textContent = u.displayName || u.username;
   $('#currentUserHandle').textContent = `@${u.username}`;
+  const avatarEl = $('#taskbarAvatar');
+  if (avatarEl) avatarEl.textContent = String(u.displayName || u.username || 'U').trim().charAt(0).toUpperCase() || 'U';
   const roleEl = $('#currentUserRole');
   roleEl.textContent = isDev ? 'DEV' : isAdmin ? 'ADMIN' : 'USER';
   roleEl.className = `role-badge${isDev ? ' dev' : isAdmin ? ' admin' : ''}`;
@@ -229,6 +288,8 @@ function renderUserUi() {
   } else {
     banner.classList.add('hidden');
   }
+
+  renderDashAccountBlock();
 
   // Enforce permission hints on UI buttons
   const canExport = isPrivileged || u.permissions?.canExport !== false;
@@ -2028,7 +2089,7 @@ function openAccountModal(user = null) {
   form.reset();
   form.id.value = user?.id || '';
   form.username.value = user?.username || '';
-  form.username.disabled = Boolean(user);
+  form.username.disabled = false;
   form.role.value = user?.role || 'user';
   form.displayName.value = user?.displayName || '';
   form.notes.value = user?.notes || '';
@@ -2050,6 +2111,38 @@ function openAccountModal(user = null) {
   syncAccountModalRole();
   $('#accountModal').classList.remove('hidden');
 }
+
+$('#openMyAccountBtn')?.addEventListener('click', openMyAccountModal);
+$('#myAccOpenDevBtn')?.addEventListener('click', () => {
+  $('#myAccountModal').classList.add('hidden');
+  switchView('dev');
+});
+$('#myAccLogoutBtn')?.addEventListener('click', () => {
+  $('#myAccountModal').classList.add('hidden');
+  $('#logoutBtn')?.click();
+});
+$('#myAccountForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = {
+    displayName: $('#myAccDisplayName').value.trim(),
+  };
+  const newPassword = $('#myAccNewPw').value;
+  if (newPassword) {
+    payload.currentPassword = $('#myAccCurrentPw').value;
+    payload.newPassword = newPassword;
+  }
+  try {
+    const res = await api('/api/auth/profile', { method: 'POST', body: JSON.stringify(payload) });
+    if (res.user) {
+      state.user = res.user;
+      renderUserUi();
+    }
+    $('#myAccountModal').classList.add('hidden');
+    toast(newPassword ? 'Profile & password updated' : 'Profile updated');
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
 
 $('#addAccountBtn')?.addEventListener('click', () => openAccountModal());
 $('#accRoleSelect')?.addEventListener('change', syncAccountModalRole);
@@ -2124,6 +2217,7 @@ $('#accountForm')?.addEventListener('submit', async (e) => {
   const form = e.target;
   const id = form.id.value;
   const payload = {
+    username: form.username.value.trim(),
     displayName: form.displayName.value.trim(),
     role: form.role.value,
     teamId: form.teamId.value,
@@ -2139,10 +2233,15 @@ $('#accountForm')?.addEventListener('submit', async (e) => {
 
   try {
     if (id) {
-      await api(`/api/dev/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) });
+      const updated = await api(`/api/dev/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) });
+      if (updated.newToken) setToken(updated.newToken);
+      if (updated.id === state.user?.id) {
+        const { newToken: _ignored, ...cleanUser } = updated;
+        state.user = cleanUser;
+        renderUserUi();
+      }
       toast('Account updated');
     } else {
-      payload.username = form.username.value.trim();
       await api('/api/dev/users', { method: 'POST', body: JSON.stringify(payload) });
       toast('Account created');
     }

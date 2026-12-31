@@ -1046,6 +1046,19 @@ export async function updateUserAccount(userId, patch = {}, actorId = null) {
     throw new Error('You cannot suspend your own currently signed-in account.');
   }
 
+  if (patch.username !== undefined) {
+    const cleanUser = String(patch.username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+    if (cleanUser.length < 2) {
+      throw new Error('Username must be at least 2 characters (letters, numbers, ., _, -).');
+    }
+    const conflict = (state.users || []).find(
+      (x) => x.id !== u.id && String(x.username || '').toLowerCase() === cleanUser
+    );
+    if (conflict) {
+      throw new Error(`Username "${cleanUser}" is already taken.`);
+    }
+    u.username = cleanUser;
+  }
   if (patch.displayName !== undefined) u.displayName = String(patch.displayName).trim() || u.username;
   if (patch.notes !== undefined) u.notes = String(patch.notes).trim();
   if (patch.teamId !== undefined) {

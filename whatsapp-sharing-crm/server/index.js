@@ -94,6 +94,12 @@ const io = new SocketIOServer(server, {
   cors: { origin: '*' },
 });
 
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  next();
+});
 app.use(express.json({ limit: '2mb' }));
 app.use(express.static(PUBLIC_DIR));
 
@@ -177,19 +183,57 @@ function requirePermission(permKey, label) {
   };
 }
 
+// Lightweight login brute-force protection
+const loginAttempts = new Map();
+const MAX_LOGIN_FAILS = 5;
+const LOGIN_LOCK_MS = 60 * 1000;
+
+function loginKey(req, username) {
+  return `${req.ip || 'local'}::${String(username || '').toLowerCase()}`;
+}
+
+function checkLoginLock(key) {
+  const rec = loginAttempts.get(key);
+  if (!rec) return 0;
+  if (rec.lockedUntil && Date.now() < rec.lockedUntil) {
+    return Math.ceil((rec.lockedUntil - Date.now()) / 1000);
+  }
+  if (rec.lockedUntil && Date.now() >= rec.lockedUntil) {
+    loginAttempts.delete(key);
+  }
+  return 0;
+}
+
+function recordLoginFail(key) {
+  const rec = loginAttempts.get(key) || { fails: 0, lockedUntil: 0 };
+  rec.fails += 1;
+  if (rec.fails >= MAX_LOGIN_FAILS) {
+    rec.lockedUntil = Date.now() + LOGIN_LOCK_MS;
+    rec.fails = 0;
+  }
+  loginAttempts.set(key, rec);
+}
+
 app.use(attachAuth);
 
 // Public Auth Endpoints
 app.post('/api/auth/login', async (req, res) => {
   const username = String(req.body?.username || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
+  const key = loginKey(req, username);
+  const waitSec = checkLoginLock(key);
+  if (waitSec > 0) {
+    return res.status(429).json({ error: `Too many failed attempts. Try again in ${waitSec}s.` });
+  }
   const user = findUserByUsername(username);
   if (!user || !verifyPassword(password, user.salt, user.passwordHash)) {
+    recordLoginFail(key);
     return res.status(401).json({ error: 'Invalid username or password.' });
   }
   if (user.active === false) {
     return res.status(403).json({ error: 'This account has been suspended by a developer.' });
   }
+  loginAttempts.delete(key);
   const updated = await recordUserLogin(user.id);
   const token = createSession(user.id, { loginPortal: 'user' });
   await appendAuditLog(user.username, 'login', `Signed in (${updated.role})`);
@@ -199,8 +243,14 @@ app.post('/api/auth/login', async (req, res) => {
 app.post('/api/auth/dev-login', async (req, res) => {
   const username = String(req.body?.username || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
+  const key = loginKey(req, username);
+  const waitSec = checkLoginLock(key);
+  if (waitSec > 0) {
+    return res.status(429).json({ error: `Too many failed attempts. Try again in ${waitSec}s.` });
+  }
   const user = findUserByUsername(username);
   if (!user || !verifyPassword(password, user.salt, user.passwordHash)) {
+    recordLoginFail(key);
     return res.status(401).json({ error: 'Invalid developer credentials.' });
   }
   if (user.role !== 'dev') {
@@ -209,6 +259,7 @@ app.post('/api/auth/dev-login', async (req, res) => {
   if (user.active === false) {
     return res.status(403).json({ error: 'This developer account is suspended.' });
   }
+  loginAttempts.delete(key);
   const updated = await recordUserLogin(user.id);
   const token = createSession(user.id, { loginPortal: 'dev' });
   await appendAuditLog(user.username, 'dev_login', 'Signed in via Developer Login');
@@ -222,6 +273,33 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
     impersonatedBy: impersonator,
     loginPortal: req.authSession?.loginPortal || 'user',
   });
+});
+
+app.post('/api/auth/profile', requireAuth, async (req, res) => {
+  try {
+    const raw = findUserById(req.user.id);
+    if (!raw) return res.status(404).json({ error: 'Account not found.' });
+    const patch = {};
+    if (req.body?.displayName !== undefined) {
+      patch.displayName = String(req.body.displayName).trim();
+    }
+    const newPassword = String(req.body?.newPassword || '');
+    if (newPassword) {
+      const currentPassword = String(req.body?.currentPassword || '');
+      if (!verifyPassword(currentPassword, raw.salt, raw.passwordHash)) {
+        return res.status(400).json({ error: 'Current password is incorrect.' });
+      }
+      if (newPassword.length < 4) {
+        return res.status(400).json({ error: 'New password must be at least 4 characters.' });
+      }
+      patch.password = newPassword;
+    }
+    const updated = await updateUserAccount(raw.id, patch, req.user.id);
+    await appendAuditLog(updated.username, 'profile_updated', newPassword ? 'Updated profile & password' : 'Updated display name');
+    res.json({ user: updated });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
 app.post('/api/auth/logout', async (req, res) => {
@@ -277,19 +355,29 @@ app.post('/api/dev/users', requireDev, async (req, res) => {
 
 app.patch('/api/dev/users/:id', requireDev, async (req, res) => {
   try {
+    const before = findUserById(req.params.id);
+    const oldUsername = before?.username || '';
     const updated = await updateUserAccount(req.params.id, req.body || {}, req.user.id);
+    let nextToken = null;
     if (req.body?.active === false || req.body?.password) {
       revokeUserSessions(updated.id);
+      // Keep the developer signed in when updating their own password
+      if (updated.id === req.user.id && updated.active !== false) {
+        nextToken = createSession(updated.id, { loginPortal: req.authSession?.loginPortal || 'dev' });
+      }
     }
     const details = [];
-    if (req.body?.password) details.push('password reset');
+    if (req.body?.username && oldUsername && oldUsername !== updated.username) {
+      details.push(`username @${oldUsername} -> @${updated.username}`);
+    }
+    if (req.body?.password) details.push('password changed');
     if (req.body?.active !== undefined) details.push(updated.active ? 'activated' : 'suspended');
     if (req.body?.role) details.push(`role=${updated.role.toUpperCase()}`);
     if (req.body?.teamId !== undefined) details.push(`team=${findTeam(updated.teamId)?.name || 'none'}`);
     if (req.body?.permissions) details.push('permissions updated');
     if (req.body?.displayName) details.push('renamed');
     await appendAuditLog(req.user.username, 'account_updated', `${updated.username}: ${details.join(', ') || 'modified'}`);
-    res.json(updated);
+    res.json(nextToken ? { ...updated, newToken: nextToken } : updated);
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

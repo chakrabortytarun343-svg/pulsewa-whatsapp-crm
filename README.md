@@ -1,20 +1,20 @@
-# PulseWA — WhatsApp Tuition & Sharing CRM (v1.3.0)
+# PulseWA — WhatsApp Tuition & Sharing CRM (v1.4.0)
 
-Built for **Tuition Teachers & Coaching Classes** — complete **Node.js + Baileys Web App** and **Native Material Design 3 Android App** with **real PDF receipts, student rosters, Admin role promotion, and collaborative Admin Teams**.
+Built for **Tuition Teachers & Coaching Classes** — complete **Node.js + Baileys Web App** and **Native Material Design 3 Android App** with **real PDF receipts, student rosters, sideways taskbar, Admin role promotion, and collaborative Admin Teams**.
 
-## Direct Android APK Download (v1.3.0)
-- **[Download PulseWA-CRM-release.apk](https://github.com/chakrabortytarun343-svg/pulsewa-whatsapp-crm/raw/main/downloads/PulseWA-CRM-release.apk)** (Android 7.0+ / target SDK 35, `versionCode 4`, signed release)
+## Direct Android APK Download (v1.4.0)
+- **[Download PulseWA-CRM-release.apk](https://github.com/chakrabortytarun343-svg/pulsewa-whatsapp-crm/raw/main/downloads/PulseWA-CRM-release.apk)** (Android 7.0+ / target SDK 35, `versionCode 5`, signed release)
 
-## What's New in v1.3.0
-- **Simplified, Premium UI**: Refined warm-alabaster, forest-emerald & slate palette, subtle hairline borders, frosted glass topbar/modals, tabular numerals, calm grouped sidebar navigation (`Workspace` / `Automation` / `Administration`), and **fixed the missing `Tuition Hub` sidebar link** on web.
-- **3-Tier Roles & Admin Promotion**: Upgrade accounts between **`USER`** (Teacher / Staff), **`ADMIN`** (Co-Owner / Team Lead), and **`DEV`** (Developer) with one-click **`Make Admin`** / **`Remove Admin`** buttons inside the upgraded **Developer Console** (plus search, role filter chips, and KPI cards).
-- **Admins Working in Teams**: New **Team Workspace** (Web & Android) with global **Admin Team Collaboration Mode** toggle, multi-team support, shared inbox/student toggles, member assignment, and **Internal Admin Handoff Notes** (post, pin, resolve, delete) synced in real time.
-- **Default Accounts**: Developer `dev` / `dev123`, Admin `admin` / `admin123`, Teacher `agent` / `user123`.
+## What's New in v1.4.0
+- **Sideways Dashboard Taskbar**: Converted the web navigation rail into a sleek sticky horizontal top taskbar giving full width to every view, and added a matching horizontal quick-action taskbar inside the Android Dashboard.
+- **Account + Developer Console Block**: Dedicated Account area (both in the taskbar and as a card at the top of the Dashboard on Web & Android) with **My Account** (profile/password/sign-out), **Teams** (for Admins & Devs), and **Developer Console** right inside the same area when signed in as a Developer.
+- **Clean, Credential-Free Login Window**: Removed all default username/password hints and role-specific placeholders from both Web & Android login screens.
+- **Editable Username & Password in Developer Console**: Developers can now change **both username and password** for any account (including their own Developer account) without losing their active session.
+- **Security & Weakness Hardening**: Added HTTP security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`), brute-force login throttling (Web HTTP `429` + Android 30s lock after 5 bad attempts), `POST /api/auth/profile` self-service password change, and upgraded Android password hashing to **PBKDF2WithHmacSHA256** (10,000 iterations, backward-compatible with legacy SHA-256).
 
-## Previous Fixes (v1.2.0)
-- **Security & Auth**: Socket.IO token auth middleware, clean logout state reset, Android Bearer token sync, and UI permission enforcement.
-- **Tuition & Alerts Reliability**: Fixed missing-exam alerts returning HTTP `400`, empty batch group link warnings, phone/fee validation, batch deletion student reassignment, and `PATCH` endpoints for students & exams.
-- **Android 15 & PDF Polish**: Edge-to-edge inset padding across all 5 activities, deprecation fixes, null guards, right-aligned monetary columns, and multi-page roster headers.
+## Previous Updates (v1.3.0)
+- **3-Tier Roles & Admin Promotion**: `USER` (Teacher/Staff), `ADMIN` (Co-Owner/Team Lead), and `DEV` (Developer) with one-click `Make Admin` / `Remove Admin` controls, live search, role filter chips, and audit logging.
+- **Admins Working in Teams**: Multi-team Workspace with global/per-team collaboration mode toggles, shared inbox/student flags, member management, and real-time Admin Handoff Notes.
 
 ## Tuition Teacher Features
 - **New Student Admission** — student & parent details, batch assignment, admission + monthly fee, payment mode, auto roll number & receipt number.

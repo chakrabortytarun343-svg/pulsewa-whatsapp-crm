@@ -114,6 +114,12 @@ public class MainActivity extends AppCompatActivity {
         getSupportFragmentManager().beginTransaction().replace(R.id.fragmentContainer, f).commit();
     }
 
+    public void switchToTab(int navId) {
+        BottomNavigationView bottomNav = findViewById(R.id.bottomNav);
+        if (bottomNav != null) bottomNav.setSelectedItemId(navId);
+        else showTab(navId);
+    }
+
     public void refreshCurrentTab() {
         updateModeBadge();
         showTab(currentTabId);
