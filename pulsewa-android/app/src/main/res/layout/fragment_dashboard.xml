@@ -8,95 +8,12 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="14dp">
+        android:paddingStart="14dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="92dp">
 
-        <!-- Sideways Horizontal Dashboard Taskbar -->
-        <HorizontalScrollView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:scrollbars="none">
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/tbInbox"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:layout_marginEnd="6dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
-                    android:text="Inbox"
-                    android:textSize="12sp" />
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/tbTuition"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:layout_marginEnd="6dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
-                    android:text="Tuition"
-                    android:textSize="12sp" />
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/tbShare"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:layout_marginEnd="6dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
-                    android:text="Share"
-                    android:textSize="12sp" />
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/tbConnect"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:layout_marginEnd="6dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
-                    android:text="WA Login"
-                    android:textSize="12sp" />
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/tbAccount"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:layout_marginEnd="6dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
-                    android:text="Account"
-                    android:textSize="12sp" />
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/tbDevConsole"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:backgroundTint="@color/dev_bg"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
-                    android:text="Dev Console"
-                    android:textColor="@color/dev_ink"
-                    android:textSize="12sp"
-                    android:visibility="gone" />
-            </LinearLayout>
-        </HorizontalScrollView>
-
-        <!-- Dedicated Account Block (includes Developer Console in same block when in Dev account) -->
+        <!-- Dedicated Account Block (includes Mode pill, Sign Out, Teams & Dev Console in same area) -->
         <LinearLayout
             android:id="@+id/cardDashAccount"
             android:layout_width="match_parent"
@@ -113,13 +30,13 @@
                 android:orientation="horizontal">
                 <TextView
                     android:id="@+id/tvDashAccAvatar"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="@color/accent"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_avatar_accent"
                     android:gravity="center"
                     android:text="U"
                     android:textColor="#FFFFFF"
-                    android:textSize="16sp"
+                    android:textSize="17sp"
                     android:textStyle="bold" />
                 <LinearLayout
                     android:layout_width="0dp"
@@ -136,17 +53,18 @@
                             android:id="@+id/tvDashAccName"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:text="Account"
                             android:textColor="@color/ink"
-                            android:textSize="14.5sp"
+                            android:textSize="15sp"
                             android:textStyle="bold" />
                         <TextView
                             android:id="@+id/tvDashAccRole"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
-                            android:background="@color/accent_soft"
-                            android:paddingHorizontal="7dp"
+                            android:paddingHorizontal="8dp"
                             android:paddingVertical="2dp"
                             android:text="USER"
                             android:textColor="@color/accent_dark"
@@ -157,17 +75,32 @@
                         android:id="@+id/tvDashAccMeta"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
                         android:text="@user · Team"
                         android:textColor="@color/muted"
                         android:textSize="11.5sp" />
                 </LinearLayout>
+                <TextView
+                    android:id="@+id/tvDashModePill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_pill_demo"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="4dp"
+                    android:text="Demo"
+                    android:textColor="@color/amber"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:gravity="end"
+                android:layout_marginTop="12dp"
+                android:gravity="end|center_vertical"
                 android:orientation="horizontal">
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnDashMyAccount"
@@ -178,7 +111,7 @@
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="10dp"
+                    android:paddingHorizontal="11dp"
                     android:text="My Account"
                     android:textSize="11.5sp" />
                 <com.google.android.material.button.MaterialButton
@@ -190,7 +123,7 @@
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="10dp"
+                    android:paddingHorizontal="11dp"
                     android:text="Teams"
                     android:textSize="11.5sp"
                     android:visibility="gone" />
@@ -198,15 +131,28 @@
                     android:id="@+id/btnDashDevConsole"
                     android:layout_width="wrap_content"
                     android:layout_height="34dp"
+                    android:layout_marginEnd="6dp"
                     android:backgroundTint="@color/dev_bg"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="10dp"
+                    android:paddingHorizontal="11dp"
                     android:text="Dev Console"
                     android:textColor="@color/dev_ink"
                     android:textSize="11.5sp"
                     android:visibility="gone" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDashSignOut"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="8dp"
+                    android:text="Out"
+                    android:textColor="@color/danger"
+                    android:textSize="11.5sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -329,8 +275,8 @@
                 android:orientation="vertical"
                 android:padding="13dp">
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Open Pipeline" android:textColor="@color/muted" android:textSize="11.5sp" />
-                <TextView android:id="@+id/tvKpiPipe" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="₹0" android:textColor="@color/ink" android:textSize="19sp" android:textStyle="bold" android:layout_marginTop="2dp" />
-                <TextView android:id="@+id/tvKpiPipeMeta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Won ₹0" android:textColor="@color/accent" android:textSize="11sp" android:layout_marginTop="2dp" />
+                <TextView android:id="@+id/tvKpiPipe" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:text="₹0" android:textColor="@color/ink" android:textSize="17.5sp" android:textStyle="bold" android:layout_marginTop="2dp" />
+                <TextView android:id="@+id/tvKpiPipeMeta" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:text="Won ₹0" android:textColor="@color/accent" android:textSize="10sp" android:layout_marginTop="2dp" />
             </LinearLayout>
         </LinearLayout>
 

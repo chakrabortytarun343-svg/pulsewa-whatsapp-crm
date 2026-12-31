@@ -1,9 +1,14 @@
-# PulseWA — WhatsApp Tuition & Sharing CRM (v1.4.0)
+# PulseWA — WhatsApp Tuition & Sharing CRM (v1.4.1)
 
 Built for **Tuition Teachers & Coaching Classes** — complete **Node.js + Baileys Web App** and **Native Material Design 3 Android App** with **real PDF receipts, student rosters, sideways taskbar, Admin role promotion, and collaborative Admin Teams**.
 
-## Direct Android APK Download (v1.4.0)
-- **[Download PulseWA-CRM-release.apk](https://github.com/chakrabortytarun343-svg/pulsewa-whatsapp-crm/raw/main/downloads/PulseWA-CRM-release.apk)** (Android 7.0+ / target SDK 35, `versionCode 5`, signed release)
+## Direct Android APK Download (v1.4.1)
+- **[Download PulseWA-CRM-release.apk](https://github.com/chakrabortytarun343-svg/pulsewa-whatsapp-crm/raw/main/downloads/PulseWA-CRM-release.apk)** (Android 7.0+ / target SDK 35, `versionCode 6`, signed release)
+
+## What's New in v1.4.1 (Android Dashboard Cleanup)
+- **Removed duplicate horizontal pill strip** under the Dashboard header.
+- **Minimal top bar**: moved `Tuition` into the **5-tab bottom navigation bar** (`Dashboard` | `Inbox` | `Tuition` | `Share` | `WA Login`), and moved `Demo`/`Live` pill & `Out` (Sign Out) into the **Account card**.
+- **UI polish**: emerald active bottom-nav pill (replacing default lavender), rounded `12dp` avatar, rounded role badge pill, fixed `Open Pipeline` subtitle overflow, and bottom scroll padding so the `+` FAB never covers the chart.
 
 ## What's New in v1.4.0
 - **Sideways Dashboard Taskbar**: Converted the web navigation rail into a sleek sticky horizontal top taskbar giving full width to every view, and added a matching horizontal quick-action taskbar inside the Android Dashboard.

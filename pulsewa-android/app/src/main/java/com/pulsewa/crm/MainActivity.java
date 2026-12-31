@@ -26,8 +26,6 @@ import com.pulsewa.crm.ui.ShareFragment;
 
 public class MainActivity extends AppCompatActivity {
     private TextView tvHeaderTitle;
-    private TextView tvModePill;
-    private Button btnOpenDev;
     private FloatingActionButton fabNewContact;
     private int currentTabId = R.id.nav_dashboard;
 
@@ -43,21 +41,16 @@ public class MainActivity extends AppCompatActivity {
         com.pulsewa.crm.ui.EdgeToEdgeUtil.applySystemBarPadding(this);
 
         tvHeaderTitle = findViewById(R.id.tvHeaderTitle);
-        tvModePill = findViewById(R.id.tvModePill);
-        btnOpenDev = findViewById(R.id.btnOpenDev);
         fabNewContact = findViewById(R.id.fabNewContact);
         BottomNavigationView bottomNav = findViewById(R.id.bottomNav);
 
-        btnOpenDev.setOnClickListener(v -> startActivity(new Intent(this, DevConsoleActivity.class)));
-        findViewById(R.id.btnOpenTuition).setOnClickListener(v -> startActivity(new Intent(this, TuitionActivity.class)));
-        findViewById(R.id.btnSignOut).setOnClickListener(v -> {
-            PulseWaApp.auth().logout();
-            startActivity(new Intent(this, LoginActivity.class));
-            finish();
-        });
-
         bottomNav.setOnItemSelectedListener(item -> {
-            currentTabId = item.getItemId();
+            int id = item.getItemId();
+            if (id == R.id.nav_tuition) {
+                startActivity(new Intent(this, TuitionActivity.class));
+                return false; // keep current fragment tab selected on return
+            }
+            currentTabId = id;
             showTab(currentTabId);
             return true;
         });
@@ -79,17 +72,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void updateModeBadge() {
-        AuthManager.Account u = PulseWaApp.auth().getCurrentUser();
-        boolean isDev = u != null && "dev".equals(u.role);
-        boolean isAdmin = u != null && "admin".equals(u.role);
-        if (btnOpenDev != null) {
-            btnOpenDev.setVisibility((isDev || isAdmin) ? View.VISIBLE : View.GONE);
-            btnOpenDev.setText(isDev ? "Dev" : "Team");
-        }
-        boolean live = PulseWaApp.repo().isLiveMode();
-        tvModePill.setText(live ? "Live WA" : "Demo");
-        tvModePill.setBackgroundResource(live ? R.drawable.bg_pill_live : R.drawable.bg_pill_demo);
-        tvModePill.setTextColor(getColor(live ? R.color.accent : R.color.amber));
+        // Mode & Account controls now live cleanly inside the Dashboard Account card
     }
 
     private void showTab(int id) {

@@ -8,6 +8,10 @@
         android:icon="@drawable/ic_inbox"
         android:title="Inbox" />
     <item
+        android:id="@+id/nav_tuition"
+        android:icon="@drawable/ic_tuition"
+        android:title="Tuition" />
+    <item
         android:id="@+id/nav_share"
         android:icon="@drawable/ic_share"
         android:title="Share" />
