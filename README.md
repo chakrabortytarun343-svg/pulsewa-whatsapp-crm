@@ -1,14 +1,26 @@
-# PulseWA — WhatsApp Tuition & Sharing CRM (v1.4.1)
+# PulseWA — WhatsApp Tuition & Sharing CRM (v1.5.0)
 
-Built for **Tuition Teachers & Coaching Classes** — complete **Node.js + Baileys Web App** and **Native Material Design 3 Android App** with **real PDF receipts, student rosters, sideways taskbar, Admin role promotion, and collaborative Admin Teams**.
+Built for **Tuition Teachers & Coaching Classes** — complete **Node.js + Baileys Web App** and **Native Material Design 3 Android App** with **real PDF receipts, student rosters, Admin role promotion, collaborative Admin Teams, and hardened device & data security**.
 
-## Direct Android APK Download (v1.4.1)
-- **[Download PulseWA-CRM-release.apk](https://github.com/chakrabortytarun343-svg/pulsewa-whatsapp-crm/raw/main/downloads/PulseWA-CRM-release.apk)** (Android 7.0+ / target SDK 35, `versionCode 6`, signed release)
+## Direct Android APK Download (v1.5.0)
+- **[Download PulseWA-CRM-release.apk](https://github.com/chakrabortytarun343-svg/pulsewa-whatsapp-crm/raw/main/downloads/PulseWA-CRM-release.apk)** (Android 7.0+ / target SDK 35, `versionCode 7`, signed release)
 
-## What's New in v1.4.1 (Android Dashboard Cleanup)
-- **Removed duplicate horizontal pill strip** under the Dashboard header.
-- **Minimal top bar**: moved `Tuition` into the **5-tab bottom navigation bar** (`Dashboard` | `Inbox` | `Tuition` | `Share` | `WA Login`), and moved `Demo`/`Live` pill & `Out` (Sign Out) into the **Account card**.
-- **UI polish**: emerald active bottom-nav pill (replacing default lavender), rounded `12dp` avatar, rounded role badge pill, fixed `Open Pipeline` subtitle overflow, and bottom scroll padding so the `+` FAB never covers the chart.
+## What's New in v1.5.0 (Device Safety & Unauthorized Access Protection)
+- **Android Device Safety**:
+  - Disabled `adb`/cloud backups & Android 12+ device-to-device data extraction (`allowBackup="false"`, `fullBackupContent="false"`, `data_extraction_rules.xml`).
+  - Blocked global cleartext HTTP via `network_security_config.xml` (HTTPS enforced for all remote servers; plaintext HTTP allowed only on `localhost`/`127.0.0.1`/`10.0.2.2`).
+  - Encrypted stored session Bearer tokens with hardware-backed **Android Keystore AES-256-GCM** (`SecureCrypto.java`).
+  - Applied **`FLAG_SECURE`** on `LoginActivity` & `DevConsoleActivity` to block screenshots, screen recording, and recents-thumbnail leaks.
+  - Added **15-minute session inactivity auto-lock** and auth guards across `MainActivity`, `TuitionActivity`, and `ChatActivity`.
+  - Disabled HTTP redirects (`setInstanceFollowRedirects(false)`) & capped response reads (`5 MB`) in `ApiClient.java`, sanitized PDF filenames against path traversal, and neutralized CSV formula injection.
+- **Web CRM Access Control**:
+  - Bound server to **`127.0.0.1` loopback by default** (`HOST=0.0.0.0` opt-in for trusted LAN), restricted Socket.IO CORS to same-origin/loopback, disabled `X-Powered-By`, and added `CSP`, `CORP: same-origin`, and `Permissions-Policy` headers.
+  - Locked `data/` directory to `0700` and JSON store files to `0600` (owner-only read/write).
+  - Restricted destructive/global endpoints (`PATCH /api/settings`, `POST /api/demo/reset`, `PATCH /api/tuition/institute`, `DELETE /api/tuition/batches|students|exams/:id`) to `ADMIN` / `DEV` only.
+  - Added **2-hour idle session timeout**, PDF `Content-Disposition` header-injection sanitization, and CSV formula-injection neutralization.
+
+## Previous Updates (v1.4.1 — Android Dashboard Cleanup)
+- Removed duplicate horizontal pill strip, cleaned top bar, moved `Tuition` into the **5-tab bottom navigation bar**, moved `Demo`/`Live` & `Out` into the Account card, fixed emerald active nav pill, rounded avatar/role pills, and `Open Pipeline` text fit.
 
 ## What's New in v1.4.0
 - **Sideways Dashboard Taskbar**: Converted the web navigation rail into a sleek sticky horizontal top taskbar giving full width to every view, and added a matching horizontal quick-action taskbar inside the Android Dashboard.

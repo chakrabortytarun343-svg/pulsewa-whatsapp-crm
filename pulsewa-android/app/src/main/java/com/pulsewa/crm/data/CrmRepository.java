@@ -331,12 +331,26 @@ public class CrmRepository {
         return out;
     }
 
+    private static String safeCsv(String value) {
+        String s = value == null ? "" : value;
+        if (!s.isEmpty()) {
+            char c = s.charAt(0);
+            if (c == '=' || c == '+' || c == '-' || c == '@' || c == '\t' || c == '\r') {
+                s = "'" + s;
+            }
+        }
+        if (s.contains(",") || s.contains("\"") || s.contains("\n")) {
+            return "\"" + s.replace("\"", "\"\"") + "\"";
+        }
+        return s;
+    }
+
     public String exportCsv(int rangeDays) {
         Models.AnalyticsSummary a = computeAnalytics(rangeDays);
         StringBuilder sb = new StringBuilder();
         sb.append("Day,Inbound,Outbound\n");
         for (Models.DailyPoint p : a.daily) {
-            sb.append(p.label).append(',').append(p.inbound).append(',').append(p.outbound).append('\n');
+            sb.append(safeCsv(p.label)).append(',').append(p.inbound).append(',').append(p.outbound).append('\n');
         }
         sb.append("\nMetric,Value\n");
         sb.append("Total Conversations,").append(a.totalConversations).append('\n');

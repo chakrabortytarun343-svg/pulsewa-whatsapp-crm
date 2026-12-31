@@ -25,8 +25,16 @@ public class ApiClient {
         authToken = token == null ? "" : token;
     }
 
+    private static final int MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+
     private static String request(String method, String fullUrl, String jsonBody) throws Exception {
-        HttpURLConnection conn = (HttpURLConnection) new URL(fullUrl).openConnection();
+        URL url = new URL(fullUrl);
+        String scheme = url.getProtocol() == null ? "" : url.getProtocol().toLowerCase(Locale.ROOT);
+        if (!"https".equals(scheme) && !"http".equals(scheme)) {
+            throw new Exception("Unsupported server URL scheme. Use https:// (or http:// on localhost).");
+        }
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        conn.setInstanceFollowRedirects(false); // Never leak Bearer token on cross-host redirects
         conn.setRequestMethod(method);
         conn.setConnectTimeout(6000);
         conn.setReadTimeout(10000);
@@ -45,8 +53,16 @@ public class ApiClient {
         StringBuilder sb = new StringBuilder();
         if (stream != null) {
             try (BufferedReader br = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = br.readLine()) != null) sb.append(line);
+                char[] buf = new char[4096];
+                int n;
+                int total = 0;
+                while ((n = br.read(buf)) != -1) {
+                    total += n;
+                    if (total > MAX_RESPONSE_BYTES) {
+                        throw new Exception("Server response exceeded safe size limit.");
+                    }
+                    sb.append(buf, 0, n);
+                }
             }
         }
         conn.disconnect();

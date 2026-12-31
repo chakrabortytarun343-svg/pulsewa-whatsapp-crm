@@ -31,6 +31,9 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
 
+        getWindow().setFlags(
+                android.view.WindowManager.LayoutParams.FLAG_SECURE,
+                android.view.WindowManager.LayoutParams.FLAG_SECURE);
         setContentView(R.layout.activity_login);
         com.pulsewa.crm.ui.EdgeToEdgeUtil.applySystemBarPadding(this);
 

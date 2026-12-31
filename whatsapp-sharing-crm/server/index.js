@@ -89,15 +89,35 @@ const PORT = Number(process.env.PORT || 3030);
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 
 const app = express();
+app.disable('x-powered-by');
 const server = http.createServer(app);
 const io = new SocketIOServer(server, {
-  cors: { origin: '*' },
+  cors: {
+    origin: (origin, cb) => {
+      // Allow same-origin / CLI requests (no Origin header) and localhost loopback
+      if (!origin) return cb(null, true);
+      try {
+        const u = new URL(origin);
+        if (u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '::1') {
+          return cb(null, true);
+        }
+      } catch {}
+      return cb(new Error('Origin not allowed by CORS policy'));
+    },
+    credentials: true,
+  },
 });
 
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' ws: wss:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
+  );
   next();
 });
 app.use(express.json({ limit: '2mb' }));
@@ -124,8 +144,11 @@ function toWaLink(phoneOrJid, text) {
 }
 
 function csvCell(value) {
-  const str = String(value ?? '');
-  if (/[",\n]/.test(str)) {
+  let str = String(value ?? '');
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",\n\r]/.test(str)) {
     return `"${str.replaceAll('"', '""')}"`;
   }
   return str;
@@ -580,12 +603,12 @@ app.get('/api/settings', requireAuth, (_req, res) => {
   res.json(getSettings());
 });
 
-app.patch('/api/settings', requireAuth, async (req, res) => {
+app.patch('/api/settings', requireAdminOrDev, async (req, res) => {
   const updated = await updateSettings(req.body || {});
   res.json(updated);
 });
 
-app.post('/api/demo/reset', requireAuth, async (_req, res) => {
+app.post('/api/demo/reset', requireAdminOrDev, async (_req, res) => {
   await resetDemoData();
   io.emit('crm:refresh', { mode: getMode(), source: 'reset' });
   res.json({ ok: true });
@@ -978,7 +1001,7 @@ app.get('/api/tuition', requireAuth, (_req, res) => {
   res.json(getTuitionSnapshot());
 });
 
-app.patch('/api/tuition/institute', requireAuth, async (req, res) => {
+app.patch('/api/tuition/institute', requireAdminOrDev, async (req, res) => {
   const updated = await updateInstitute(req.body || {});
   res.json(updated);
 });
@@ -992,7 +1015,7 @@ app.post('/api/tuition/batches', requireAuth, async (req, res) => {
   res.status(201).json(saved);
 });
 
-app.delete('/api/tuition/batches/:id', requireAuth, async (req, res) => {
+app.delete('/api/tuition/batches/:id', requireAdminOrDev, async (req, res) => {
   await deleteBatch(req.params.id);
   io.emit('crm:tuition_refresh', {});
   res.json({ ok: true });
@@ -1091,11 +1114,16 @@ app.patch('/api/tuition/students/:id', requireAuth, async (req, res) => {
   }
 });
 
-app.delete('/api/tuition/students/:id', requireAuth, async (req, res) => {
+app.delete('/api/tuition/students/:id', requireAdminOrDev, async (req, res) => {
   await deleteStudent(req.params.id);
   io.emit('crm:tuition_refresh', {});
   res.json({ ok: true });
 });
+
+function safeFileSlug(val, fallback = 'document') {
+  const clean = String(val || '').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 64);
+  return clean && !clean.startsWith('.') ? clean : fallback;
+}
 
 app.get('/api/tuition/receipts/:id/pdf', requireAuth, async (req, res) => {
   try {
@@ -1103,7 +1131,7 @@ app.get('/api/tuition/receipts/:id/pdf', requireAuth, async (req, res) => {
     if (!receipt) return res.status(404).json({ error: 'Receipt not found.' });
     const buf = await generateReceiptPdf(getInstitute(), receipt);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${receipt.receiptNo}.pdf"`);
+    res.setHeader('Content-Disposition', `inline; filename="${safeFileSlug(receipt.receiptNo, 'receipt')}.pdf"`);
     res.send(buf);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1112,13 +1140,13 @@ app.get('/api/tuition/receipts/:id/pdf', requireAuth, async (req, res) => {
 
 app.get('/api/tuition/students/pdf', requireAuth, async (req, res) => {
   try {
-    const batchId = req.query.batchId || 'all';
+    const batchId = String(req.query.batchId || 'all');
     const students = getStudentsForBatch(batchId);
     const batch = batchId !== 'all' ? findBatch(batchId) : null;
     const label = batch ? batch.name : 'All Batches';
     const buf = await generateStudentsRosterPdf(getInstitute(), students, label);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="students-roster-${batchId}.pdf"`);
+    res.setHeader('Content-Disposition', `attachment; filename="students-roster-${safeFileSlug(batchId, 'all')}.pdf"`);
     res.send(buf);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1145,7 +1173,7 @@ app.patch('/api/tuition/exams/:id', requireAuth, async (req, res) => {
   }
 });
 
-app.delete('/api/tuition/exams/:id', requireAuth, async (req, res) => {
+app.delete('/api/tuition/exams/:id', requireAdminOrDev, async (req, res) => {
   await deleteExam(req.params.id);
   io.emit('crm:tuition_refresh', {});
   res.json({ ok: true });
@@ -1268,8 +1296,9 @@ async function start() {
   await initStore();
   await initTuitionStore();
   await wa.initCheck();
-  server.listen(PORT, '0.0.0.0', () => {
-    console.log(`PulseWA Sharing CRM running at http://localhost:${PORT}`);
+  const HOST = process.env.HOST || '127.0.0.1';
+  server.listen(PORT, HOST, () => {
+    console.log(`PulseWA Sharing CRM running at http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`);
   });
 }
 

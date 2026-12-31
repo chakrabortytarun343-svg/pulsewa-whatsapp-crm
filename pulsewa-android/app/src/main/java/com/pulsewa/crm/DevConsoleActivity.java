@@ -51,6 +51,9 @@ public class DevConsoleActivity extends AppCompatActivity {
         isDev = PulseWaApp.auth().isCurrentDev();
         currentTab = isDev ? TAB_ACCOUNTS : TAB_TEAMS;
 
+        getWindow().setFlags(
+                android.view.WindowManager.LayoutParams.FLAG_SECURE,
+                android.view.WindowManager.LayoutParams.FLAG_SECURE);
         setContentView(R.layout.activity_dev_console);
         EdgeToEdgeUtil.applySystemBarPadding(this);
 

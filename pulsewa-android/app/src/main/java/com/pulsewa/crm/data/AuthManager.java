@@ -433,9 +433,28 @@ public class AuthManager {
         return null;
     }
 
+    private static final String KEY_LAST_ACTIVITY = "last_activity_ms";
+    private static final long SESSION_IDLE_TIMEOUT_MS = 15L * 60L * 1000L; // 15 minutes
+
+    public void touchSession() {
+        if (prefs.getString(KEY_CURRENT_USER, null) != null) {
+            prefs.edit().putLong(KEY_LAST_ACTIVITY, System.currentTimeMillis()).apply();
+        }
+    }
+
+    public boolean isSessionExpired() {
+        if (prefs.getString(KEY_CURRENT_USER, null) == null) return false;
+        long last = prefs.getLong(KEY_LAST_ACTIVITY, 0L);
+        return last > 0L && (System.currentTimeMillis() - last) > SESSION_IDLE_TIMEOUT_MS;
+    }
+
     public Account getCurrentUser() {
         String id = prefs.getString(KEY_CURRENT_USER, null);
         if (id == null) return null;
+        if (isSessionExpired()) {
+            logout();
+            return null;
+        }
         for (Account a : accounts) {
             if (a.id.equals(id) && a.active) return a;
         }
@@ -443,21 +462,35 @@ public class AuthManager {
     }
 
     public String getServerToken() {
-        return prefs.getString(KEY_CURRENT_TOKEN, "");
+        String raw = prefs.getString(KEY_CURRENT_TOKEN, "");
+        return SecureCrypto.decrypt(raw);
     }
 
     public void setSession(Account account, String serverToken) {
+        String encrypted = SecureCrypto.encrypt(serverToken == null ? "" : serverToken);
         prefs.edit()
                 .putString(KEY_CURRENT_USER, account == null ? null : account.id)
-                .putString(KEY_CURRENT_TOKEN, serverToken == null ? "" : serverToken)
+                .putString(KEY_CURRENT_TOKEN, encrypted)
+                .putLong(KEY_LAST_ACTIVITY, System.currentTimeMillis())
                 .apply();
         ApiClient.setAuthToken(serverToken);
     }
 
     public void logout() {
-        Account me = getCurrentUser();
-        if (me != null) addAudit(me.username, "logout", "Signed out");
-        prefs.edit().remove(KEY_CURRENT_USER).remove(KEY_CURRENT_TOKEN).apply();
+        String id = prefs.getString(KEY_CURRENT_USER, null);
+        if (id != null) {
+            for (Account a : accounts) {
+                if (a.id.equals(id)) {
+                    addAudit(a.username, "logout", "Signed out / locked");
+                    break;
+                }
+            }
+        }
+        prefs.edit()
+                .remove(KEY_CURRENT_USER)
+                .remove(KEY_CURRENT_TOKEN)
+                .remove(KEY_LAST_ACTIVITY)
+                .apply();
         ApiClient.setAuthToken("");
     }
 

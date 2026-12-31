@@ -537,12 +537,14 @@ let state = null;
 let writeQueue = Promise.resolve();
 
 async function persist() {
-  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
+  try { await fs.chmod(DATA_DIR, 0o700); } catch {}
   const tmpPath = `${STORE_PATH}.tmp`;
   const payload = JSON.stringify(state, null, 2);
   writeQueue = writeQueue.then(async () => {
-    await fs.writeFile(tmpPath, payload, 'utf8');
+    await fs.writeFile(tmpPath, payload, { encoding: 'utf8', mode: 0o600 });
     await fs.rename(tmpPath, STORE_PATH);
+    try { await fs.chmod(STORE_PATH, 0o600); } catch {}
   });
   return writeQueue;
 }

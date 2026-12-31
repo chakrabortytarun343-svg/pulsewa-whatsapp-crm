@@ -77,18 +77,21 @@ export function publicUser(u) {
   };
 }
 
-// Lightweight in-memory session token store with 7-day TTL
+// Lightweight in-memory session token store with 7-day absolute TTL & 2-hour idle timeout
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const IDLE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 const sessions = new Map();
 
 export function createSession(userId, meta = {}) {
   const token = crypto.randomBytes(32).toString('hex');
+  const now = Date.now();
   sessions.set(token, {
     userId,
     impersonatedBy: meta.impersonatedBy || null,
     loginPortal: meta.loginPortal || 'user',
-    createdAt: Date.now(),
-    expiresAt: Date.now() + SESSION_TTL_MS,
+    createdAt: now,
+    lastSeenAt: now,
+    expiresAt: now + SESSION_TTL_MS,
   });
   return token;
 }
@@ -97,10 +100,12 @@ export function getSession(token) {
   if (!token) return null;
   const entry = sessions.get(token);
   if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
+  const now = Date.now();
+  if (now > entry.expiresAt || (entry.lastSeenAt && now - entry.lastSeenAt > IDLE_TIMEOUT_MS)) {
     sessions.delete(token);
     return null;
   }
+  entry.lastSeenAt = now;
   return entry;
 }
 
@@ -118,7 +123,7 @@ export function countActiveSessions(userId = null) {
   const now = Date.now();
   let count = 0;
   for (const [token, entry] of sessions.entries()) {
-    if (now > entry.expiresAt) {
+    if (now > entry.expiresAt || (entry.lastSeenAt && now - entry.lastSeenAt > IDLE_TIMEOUT_MS)) {
       sessions.delete(token);
       continue;
     }

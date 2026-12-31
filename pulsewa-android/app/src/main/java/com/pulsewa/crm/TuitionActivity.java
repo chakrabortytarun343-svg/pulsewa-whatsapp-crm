@@ -34,8 +34,14 @@ public class TuitionActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (PulseWaApp.auth().getCurrentUser() == null) {
+            startActivity(new android.content.Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
         setContentView(R.layout.activity_tuition);
         EdgeToEdgeUtil.applySystemBarPadding(this);
+        PulseWaApp.auth().touchSession();
 
         tvSummary = findViewById(R.id.tvTuitionSummary);
         listContainer = findViewById(R.id.tuitionListContainer);
@@ -58,6 +64,17 @@ public class TuitionActivity extends AppCompatActivity {
         tabReceipts.setOnClickListener(v -> setTab("receipts"));
 
         render();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (PulseWaApp.auth().getCurrentUser() == null) {
+            startActivity(new android.content.Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
+        PulseWaApp.auth().touchSession();
     }
 
     private void setTab(String tab) {

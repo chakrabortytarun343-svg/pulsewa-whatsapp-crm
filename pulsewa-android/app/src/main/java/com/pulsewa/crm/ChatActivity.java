@@ -47,6 +47,11 @@ public class ChatActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (PulseWaApp.auth().getCurrentUser() == null) {
+            startActivity(new android.content.Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
         setContentView(R.layout.activity_chat);
         com.pulsewa.crm.ui.EdgeToEdgeUtil.applySystemBarPadding(this);
 

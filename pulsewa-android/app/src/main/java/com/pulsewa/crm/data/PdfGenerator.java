@@ -30,7 +30,10 @@ public class PdfGenerator {
     private static File outputFile(Context ctx, String name) {
         File dir = new File(ctx.getCacheDir(), "pdfs");
         if (!dir.exists()) dir.mkdirs();
-        return new File(dir, name);
+        String safeName = (name == null ? "document.pdf" : name).replaceAll("[^a-zA-Z0-9._-]", "_");
+        if (safeName.isEmpty() || safeName.startsWith(".")) safeName = "document.pdf";
+        if (!safeName.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) safeName += ".pdf";
+        return new File(dir, safeName);
     }
 
     public static File generateReceiptPdf(Context ctx, TuitionRepository.Institute inst, TuitionRepository.Receipt r) throws Exception {

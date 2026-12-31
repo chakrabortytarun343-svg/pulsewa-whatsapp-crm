@@ -68,6 +68,7 @@ public class MainActivity extends AppCompatActivity {
             finish();
             return;
         }
+        PulseWaApp.auth().touchSession();
         updateModeBadge();
     }
 
